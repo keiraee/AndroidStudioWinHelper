@@ -36,13 +36,39 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
   @override
   void initState() {
     super.initState();
-    widget.interceptor.statusStream.listen((status) {
-      if (!mounted) return;
-      setState(() {
-        _status = status;
-        _finished = _isTerminal(status.phase);
-      });
-    });
+    final last = widget.interceptor.lastStatus;
+    if (last != null) {
+      _status = last;
+      _finished = _isTerminal(last.phase);
+    }
+    widget.interceptor.statusStream.listen(
+      (status) {
+        if (!mounted) return;
+        setState(() {
+          _status = status;
+          _finished = _isTerminal(status.phase);
+        });
+      },
+      onError: (Object error) {
+        if (!mounted) return;
+        setState(() {
+          _status = InstallerInterceptStatus(
+            phase: InstallerInterceptPhase.error,
+            message: '解包异常：$error',
+          );
+          _finished = true;
+        });
+      },
+      onDone: () {
+        if (!mounted || _finished) return;
+        final last = widget.interceptor.lastStatus;
+        setState(() {
+          if (last != null) _status = last;
+          _finished = true;
+        });
+      },
+    );
+    widget.interceptor.ensureStarted();
   }
 
   bool _isTerminal(InstallerInterceptPhase phase) {
@@ -394,11 +420,13 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
         ),
       ),
       actions: [
-        if (_finished)
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('关闭'),
-          ),
+        TextButton(
+          onPressed: () {
+            widget.interceptor.stopMonitoring();
+            Navigator.of(context).pop();
+          },
+          child: Text(_finished ? '关闭' : '取消'),
+        ),
       ],
     );
   }

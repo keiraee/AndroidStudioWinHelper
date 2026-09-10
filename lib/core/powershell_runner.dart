@@ -149,17 +149,31 @@ class PowerShellRunner {
     }
   }
 
+  /// 把超时等英文异常转成可读中文，避免界面出现
+  /// `TimeoutException after 0:00:15.000000`。
+  static String describeFailure(Object error, {Duration? timeout}) {
+    final text = error.toString();
+    if (error is TimeoutException || text.contains('TimeoutException')) {
+      final seconds = timeout?.inSeconds ?? 30;
+      return '操作超时（${seconds}s）。环境变量可能已写入成功，请查看系统环境变量后重试下一步。';
+    }
+    if (error is StateError) return error.message;
+    return text;
+  }
+
   /// 提权模式执行 PowerShell 脚本 (UAC)
   ///
   /// 策略：
-  /// 1. 如果已是管理员，直接执行（跳过 UAC）
-  /// 2. 否则 ShellExecuteEx runas 启动隐藏的 powershell.exe（系统标准 UAC）
-  /// 3. 等待该进程退出后读结果文件
+  /// 1. 如果已是管理员，直接启动（跳过 UAC）
+  /// 2. 否则 ShellExecuteEx runas 启动隐藏的 powershell.exe
+  /// 3. 不等待进程退出，而是监听结果文件（以及可选的 untilReady）
+  ///    脚本一写出结果就立刻返回，不必干等广播 WM_SETTINGCHANGE
   Future<PowerShellResult> runElevated({
     required String scriptPath,
     List<String> extraArgs = const [],
     void Function(ScanProgress)? onProgress,
-    Duration timeout = const Duration(seconds: 15),
+    Duration timeout = const Duration(seconds: 30),
+    Future<bool> Function()? untilReady,
   }) async {
     _log('===== 提权执行 PowerShell 脚本 =====');
     _log('脚本: $scriptPath');
@@ -192,23 +206,14 @@ class PowerShellRunner {
     final admin = await _isAdmin();
     _log('当前管理员状态: $admin');
 
-    var workerExitCode = 0;
     try {
       if (admin) {
-        _log('已是管理员，直接执行脚本');
-        final result = await Process.run(
+        _log('已是管理员，后台启动脚本');
+        await Process.start(
           'powershell.exe',
           ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', tempPs1File],
-          stdoutEncoding: null,
-          stderrEncoding: null,
-        ).timeout(timeout);
-
-        workerExitCode = result.exitCode;
-        _log('直接执行完毕, exitCode: $workerExitCode');
-        final stdoutText = _decodeText(result.stdout);
-        final stderrText = _decodeText(result.stderr);
-        if (stdoutText.isNotEmpty) _log('stdout: $stdoutText');
-        if (stderrText.isNotEmpty) _log('stderr: $stderrText');
+          mode: ProcessStartMode.detached,
+        );
       } else {
         onProgress?.call(
           const ScanProgress(percent: 8, message: '请在系统提示中允许此应用更改设备...'),
@@ -218,82 +223,161 @@ class PowerShellRunner {
             '-NoProfile -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ${quoteWindowsArg(tempPs1File)}';
         _log('提权启动: $powershell $params');
         final raw = await Isolate.run(() {
-          final r = runElevatedWorker(
+          final r = launchElevated(
             executable: powershell,
             parameters: params,
-            timeout: timeout,
           );
           return <String, Object>{
+            'launched': r.launched,
             'cancelled': r.cancelled,
-            'exitCode': r.exitCode,
             'error': r.error,
           };
         });
-        final elevate = WindowsElevateResult(
+        final elevate = ElevatedLaunchResult(
+          launched: raw['launched'] as bool,
           cancelled: raw['cancelled'] as bool,
-          exitCode: raw['exitCode'] as int,
           error: raw['error'] as String? ?? '',
         );
         if (elevate.cancelled) {
           throw StateError('用户取消了管理员权限请求。');
         }
-        if (elevate.error.isNotEmpty) {
-          throw StateError(elevate.error);
+        if (!elevate.launched) {
+          throw StateError(
+            elevate.error.isEmpty ? '无法请求管理员权限。' : elevate.error,
+          );
         }
-        workerExitCode = elevate.exitCode;
-        _log('提权进程退出码: $workerExitCode');
       }
 
-      onProgress?.call(const ScanProgress(percent: 10, message: '正在等待脚本完成...'));
+      onProgress?.call(
+        const ScanProgress(percent: 20, message: '正在监听系统写入结果…'),
+      );
 
       final resultFileObj = File(resultFile);
-      var waitMs = 0;
-      const flushTimeoutMs = 1000;
+      final jsonResult = await _waitForResultJson(
+        file: resultFileObj,
+        timeout: timeout,
+        untilReady: untilReady,
+      );
 
-      while (!resultFileObj.existsSync() && waitMs < flushTimeoutMs) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        waitMs += 100;
+      if (jsonResult == null) {
+        _log('结果文件未在 ${timeout.inSeconds}s 内就绪');
+        throw StateError(
+          '操作超时（${timeout.inSeconds}s）。环境变量可能已写入成功，请查看系统环境变量后重试下一步。',
+        );
       }
 
-      if (!resultFileObj.existsSync()) {
-        _log('结果文件未生成, workerExitCode=$workerExitCode');
-        throw StateError('写入失败：提权脚本未写出结果（退出码 $workerExitCode）。');
-      }
-
-      _log('结果文件就绪, 等待 ${(waitMs / 1000).toStringAsFixed(1)}s');
-      onProgress?.call(const ScanProgress(percent: 95, message: '正在读取结果...'));
+      final rawContent = const JsonEncoder().convert(jsonResult);
+      _log(
+        '结果文件就绪: ${rawContent.length > 1000 ? rawContent.substring(0, 1000) : rawContent}',
+      );
+      onProgress?.call(const ScanProgress(percent: 100, message: '执行完成。'));
 
       try {
-        final rawContent = resultFileObj.readAsStringSync();
-        _log(
-          '结果文件: ${rawContent.length > 1000 ? rawContent.substring(0, 1000) : rawContent}',
-        );
+        resultFileObj.deleteSync();
+      } catch (_) {}
 
-        final decoded = jsonDecode(rawContent);
-        Map<String, dynamic>? jsonResult;
-        if (decoded is Map<String, dynamic>) {
-          jsonResult = decoded;
-        } else if (decoded is Map) {
-          jsonResult = Map<String, dynamic>.from(decoded);
-        }
-
-        onProgress?.call(const ScanProgress(percent: 100, message: '执行完成。'));
-
-        return PowerShellResult(
-          stdout: rawContent,
-          stderr: '',
-          exitCode: 0,
-          jsonResult: jsonResult,
-        );
-      } finally {
-        try {
-          resultFileObj.deleteSync();
-        } catch (_) {}
-      }
+      return PowerShellResult(
+        stdout: rawContent,
+        stderr: '',
+        exitCode: 0,
+        jsonResult: jsonResult,
+      );
+    } on TimeoutException catch (e) {
+      _log('提权执行 TimeoutException: $e');
+      throw StateError(
+        '操作超时（${timeout.inSeconds}s）。环境变量可能已写入成功，请查看系统环境变量后重试下一步。',
+      );
     } finally {
       try {
         File(tempPs1File).deleteSync();
       } catch (_) {}
+    }
+  }
+
+  Map<String, dynamic>? _tryReadResultJson(File file) {
+    try {
+      if (!file.existsSync()) return null;
+      final raw = file.readAsStringSync().replaceFirst('\uFEFF', '');
+      if (raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
+  }
+
+  /// 监听结果文件：目录 watch + 短轮询，脚本一写出就返回。
+  /// [untilReady] 用于同时盯注册表，变量已生效也可提前结束。
+  Future<Map<String, dynamic>?> _waitForResultJson({
+    required File file,
+    required Duration timeout,
+    Future<bool> Function()? untilReady,
+  }) async {
+    final existing = _tryReadResultJson(file);
+    if (existing != null) return existing;
+
+    final completer = Completer<Map<String, dynamic>?>();
+    StreamSubscription<FileSystemEvent>? watchSub;
+    Timer? pollTimer;
+    Timer? timeoutTimer;
+    var checkingReady = false;
+
+    void completeWith(Map<String, dynamic>? value) {
+      if (!completer.isCompleted) completer.complete(value);
+    }
+
+    void checkFile() {
+      final json = _tryReadResultJson(file);
+      if (json != null) completeWith(json);
+    }
+
+    var scheduledRecover = false;
+    void onSystemReady() {
+      checkFile();
+      if (completer.isCompleted || scheduledRecover) return;
+      scheduledRecover = true;
+      Future<void>.delayed(const Duration(milliseconds: 1500), () {
+        completeWith(
+          _tryReadResultJson(file) ??
+              <String, dynamic>{'success': true, 'recovered': true},
+        );
+      });
+    }
+
+    try {
+      watchSub = file.parent
+          .watch(
+            events: FileSystemEvent.create |
+                FileSystemEvent.modify |
+                FileSystemEvent.move,
+          )
+          .listen((_) => checkFile(), onError: (_) {});
+    } catch (e) {
+      _log('无法监听结果目录，改用轮询: $e');
+    }
+
+    pollTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      checkFile();
+      if (completer.isCompleted || untilReady == null || checkingReady) return;
+      checkingReady = true;
+      untilReady()
+          .then((ready) {
+            if (ready) onSystemReady();
+          })
+          .whenComplete(() => checkingReady = false);
+    });
+
+    timeoutTimer = Timer(timeout, () {
+      checkFile();
+      completeWith(_tryReadResultJson(file));
+    });
+
+    try {
+      return await completer.future;
+    } finally {
+      timeoutTimer.cancel();
+      pollTimer.cancel();
+      await watchSub?.cancel();
     }
   }
 
@@ -319,13 +403,6 @@ class PowerShellRunner {
   }
 
   // ── 编码处理 ──
-
-  String _decodeText(Object? data) {
-    if (data == null) return '';
-    if (data is String) return data;
-    if (data is List<int>) return _decodeBytes(data);
-    return data.toString();
-  }
 
   String _decodeBytes(List<int> bytes) {
     if (bytes.isEmpty) return '';

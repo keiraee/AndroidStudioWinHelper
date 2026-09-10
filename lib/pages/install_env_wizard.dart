@@ -9,6 +9,7 @@ import 'package:androidstudiowinhelper/core/format_utils.dart';
 import 'package:androidstudiowinhelper/core/install_env_defaults.dart';
 import 'package:androidstudiowinhelper/core/install_env_resolver.dart';
 import 'package:androidstudiowinhelper/core/log_manager.dart';
+import 'package:androidstudiowinhelper/core/powershell_runner.dart';
 
 Future<Map<String, String>?> showInstallEnvWizard(
   BuildContext context, {
@@ -240,15 +241,11 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
   Map<String, String> _variablesToWrite(Map<String, String> paths) {
     if (_usingExistingWithoutWrite) return const {};
 
-    if (!_hasExistingSetup) {
-      return Map<String, String>.from(paths);
-    }
-
     final toWrite = <String, String>{};
     for (final key in _pathKeys) {
       final newVal = paths[key] ?? '';
       final oldVal = _existingMachinePaths[key] ?? '';
-      if (newVal != oldVal) {
+      if (newVal.isNotEmpty && !EnvPathManager.sameEnvPath(newVal, oldVal)) {
         toWrite[key] = newVal;
       }
     }
@@ -261,7 +258,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
     final conflicts = <String, ({String old, String newVal})>{};
     for (final entry in toWrite.entries) {
       final old = _existingMachinePaths[entry.key] ?? '';
-      if (old.isNotEmpty && old != entry.value) {
+      if (old.isNotEmpty && !EnvPathManager.sameEnvPath(old, entry.value)) {
         conflicts[entry.key] = (old: old, newVal: entry.value);
       }
     }
@@ -387,7 +384,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
       setState(() => _step = 1);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = PowerShellRunner.describeFailure(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -535,13 +532,30 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
       return;
     }
 
+    setState(() {
+      _busy = true;
+      _busyMessage = '正在校验当前系统环境变量…';
+      _error = null;
+    });
+    try {
+      final machine = await widget.envManager.readMachineVariablesFast(_pathKeys);
+      if (!mounted) return;
+      _existingMachinePaths
+        ..clear()
+        ..addAll(machine);
+    } catch (e) {
+      _log('校验系统环境变量失败，按需写入: $e');
+    }
+    if (!mounted) return;
+
     final toWrite = _variablesToWrite(paths);
     if (toWrite.isEmpty) {
-      _log('无需写入环境变量，直接使用现有路径: $paths');
+      _log('系统环境变量已是目标值，跳过写入: $paths');
       if (!mounted) return;
       Navigator.of(context).pop(paths);
       return;
     }
+    if (mounted) setState(() => _busy = false);
 
     final conflicts = _conflicts(toWrite);
     if (!await _confirmEnvConflicts(conflicts)) return;
@@ -559,7 +573,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
 
     setState(() {
       _busy = true;
-      _busyMessage = '正在写入并校验系统环境变量…';
+      _busyMessage = '正在写入系统环境变量（完成后立即继续）…';
       _error = null;
     });
     try {
@@ -588,7 +602,20 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
     } catch (e) {
       _log('安装向导写入异常: $e');
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      try {
+        final recovered = await widget.envManager.recoverBatchIfWritten(
+          variables: toWrite,
+        );
+        if (recovered != null && recovered.success && mounted) {
+          _log('异常后回读成功，继续进入解包');
+          Navigator.of(context).pop(paths);
+          return;
+        }
+      } catch (verifyError) {
+        _log('异常后回读失败: $verifyError');
+      }
+      if (!mounted) return;
+      setState(() => _error = PowerShellRunner.describeFailure(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

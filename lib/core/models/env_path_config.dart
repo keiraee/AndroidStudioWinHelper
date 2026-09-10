@@ -137,7 +137,7 @@ class EnvPathWriteResult {
 
   factory EnvPathWriteResult.fromJson(Map<String, dynamic> json) {
     return EnvPathWriteResult(
-      success: json['success'] as bool? ?? false,
+      success: json['success'] == true,
       variable: json['variable'] as String? ?? '',
       value: json['value'] as String? ?? '',
       error: json['error'] as String? ?? '',
@@ -178,7 +178,7 @@ class EnvPathBatchWriteResult {
       );
     }
     return EnvPathBatchWriteResult(
-      success: json['success'] as bool? ?? false,
+      success: json['success'] == true,
       error: json['error'] as String? ?? '',
       items: parsed,
     );

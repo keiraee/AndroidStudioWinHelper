@@ -148,6 +148,7 @@ class InstallerPathInterceptor {
   Stream<InstallerInterceptStatus> get statusStream => _statusController.stream;
 
   bool _stopped = false;
+  bool _extractStarted = false;
   bool _installDirMissReported = false;
   bool _installDirAlignedReported = false;
   bool _sdkTmpAlignedReported = false;
@@ -159,7 +160,10 @@ class InstallerPathInterceptor {
   InstallerInterceptStatus? _lastStatus;
   NsisExtractProgress? _lastExtractProgress;
 
-  static bool get hasActive => _active != null;
+  static bool get hasActive =>
+      _active != null && !_active!._stopped && !_active!._statusController.isClosed;
+
+  InstallerInterceptStatus? get lastStatus => _lastStatus;
 
   Map<String, String> get _paths => {
     'AS_INSTALL_HOME': installHome,
@@ -174,7 +178,11 @@ class InstallerPathInterceptor {
     required String installerExePath,
   }) async {
     if (_active != null) {
-      throw StateError('已有安装路径拦截任务在运行。');
+      if (_active!._stopped || _active!._statusController.isClosed) {
+        _active = null;
+      } else {
+        throw StateError('已有安装路径拦截任务在运行。');
+      }
     }
 
     final installHome = paths['AS_INSTALL_HOME']?.trim() ?? '';
@@ -197,16 +205,27 @@ class InstallerPathInterceptor {
       registryPrimed: false,
     );
     _active = interceptor;
-    await InstallSession.save(
-      InstallSession(
-        versionKey: versionKey,
-        workingDirectory: workingDirectory,
-        paths: paths,
-        phase: InstallSessionPhase.watchingInstaller,
-      ),
-    );
-    unawaited(interceptor._runDirectExtract());
+    try {
+      await InstallSession.save(
+        InstallSession(
+          versionKey: versionKey,
+          workingDirectory: workingDirectory,
+          paths: paths,
+          phase: InstallSessionPhase.watchingInstaller,
+        ),
+      );
+    } catch (e) {
+      _active = null;
+      rethrow;
+    }
     return interceptor;
+  }
+
+  /// 面板开始监听后再解包，避免 broadcast 流丢弃“失败/完成”事件导致弹窗卡死。
+  void ensureStarted() {
+    if (_extractStarted || _stopped) return;
+    _extractStarted = true;
+    unawaited(_runDirectExtract());
   }
 
   /// 不再支持从下载页恢复监视。

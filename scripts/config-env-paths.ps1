@@ -73,23 +73,33 @@ function Normalize-Path {
 }
 
 function Broadcast-SettingChange {
+    # SendNotifyMessage 不阻塞。HWND_BROADCAST + SendMessageTimeout(5s)
+    # 在新机器上可能把每个顶层窗口都等一遍，超过 Dart 侧等待后被误判失败。
     Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public class EnvBroadcaster {
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool SendNotifyMessage(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam);
 }
 "@ -ErrorAction SilentlyContinue
 
     $HWND_BROADCAST = [IntPtr]0xffff
     $WM_SETTINGCHANGE = 0x1A
-    $SMTO_ABORTIFHUNG = 0x0002
-    [IntPtr]$result = [IntPtr]::Zero
     try {
-        [EnvBroadcaster]::SendMessageTimeout($HWND_BROADCAST, $WM_SETTINGCHANGE, [IntPtr]0, "Environment", $SMTO_ABORTIFHUNG, 5000, [ref]$result) | Out-Null
+        [EnvBroadcaster]::SendNotifyMessage($HWND_BROADCAST, $WM_SETTINGCHANGE, [UIntPtr]::Zero, "Environment") | Out-Null
     } catch {
         # 静默失败，不影响主流程
+    }
+}
+
+function Grant-WritableAcl {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path -LiteralPath $Path)) { return }
+    try {
+        icacls $Path /grant "*S-1-5-32-545:(OI)(CI)M" /T /C /Q | Out-Null
+    } catch {
+        # ACL 失败不阻断写入
     }
 }
 
@@ -188,6 +198,7 @@ if ($Write) {
             $probe = Join-Path $RootPath ".aswh_write_probe"
             [System.IO.File]::WriteAllText($probe, "ok")
             Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+            Grant-WritableAcl -Path $RootPath
             $result.success = $true
         } catch {
             $result.error = $_.Exception.Message
@@ -214,6 +225,7 @@ if ($Write) {
                     if ([string]::IsNullOrWhiteSpace($name)) { throw "变量名为空" }
                     if ($createDir -and -not [string]::IsNullOrWhiteSpace($val) -and -not (Test-Path -LiteralPath $val)) {
                         New-Item -ItemType Directory -Force -Path $val | Out-Null
+                        Grant-WritableAcl -Path $val
                     }
                     [Environment]::SetEnvironmentVariable($name, $val, "Machine")
                     $readBack = [Environment]::GetEnvironmentVariable($name, "Machine")
@@ -286,7 +298,6 @@ if ($Write) {
                 $items += $item
             }
 
-            Broadcast-SettingChange
             $itemObjs = @($items | ForEach-Object {
                 [PSCustomObject]@{
                     variable = $_.variable
@@ -302,7 +313,9 @@ if ($Write) {
                 error    = $(if (-not $allOk) { "部分环境变量写入或校验失败" } else { "" })
                 items    = $itemObjs
             }
+            # 先写结果文件，再广播。广播若卡住，Dart 侧仍能读到成功结果。
             Write-ResultJson ($resultObj | ConvertTo-Json -Depth 6 -Compress)
+            Broadcast-SettingChange
             exit 0
         } catch {
             $result.error = $_.Exception.Message
@@ -329,10 +342,10 @@ if ($Write) {
             } else {
                 if ($CreateDir -and -not (Test-Path -LiteralPath $AppendPath)) {
                     New-Item -ItemType Directory -Force -Path $AppendPath | Out-Null
+                    Grant-WritableAcl -Path $AppendPath
                 }
                 $newPath = ($currentParts + $AppendPath) -join ";"
                 [Environment]::SetEnvironmentVariable("PATH", $newPath, "Machine")
-                Broadcast-SettingChange
                 $result.success = $true
                 $result.variable = "PATH"
                 $result.value = $AppendPath
@@ -347,17 +360,16 @@ if ($Write) {
 
             if ($Unset -or [string]::IsNullOrWhiteSpace($VarValue)) {
                 [Environment]::SetEnvironmentVariable($VarName, $null, $targetScope)
-                Broadcast-SettingChange
                 $result.success = $true
                 $result.variable = $VarName
                 $result.value = ""
             } else {
                 if ($CreateDir -and -not (Test-Path -LiteralPath $VarValue)) {
                     New-Item -ItemType Directory -Force -Path $VarValue | Out-Null
+                    Grant-WritableAcl -Path $VarValue
                 }
 
                 [Environment]::SetEnvironmentVariable($VarName, $VarValue, $targetScope)
-                Broadcast-SettingChange
                 $result.success = $true
                 $result.variable = $VarName
                 $result.value = $VarValue
@@ -369,6 +381,7 @@ if ($Write) {
 
     $resultObj = [PSCustomObject]$result
     Write-ResultJson ($resultObj | ConvertTo-Json -Compress)
+    Broadcast-SettingChange
     exit 0
 }
 

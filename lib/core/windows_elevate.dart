@@ -49,19 +49,20 @@ typedef _CloseHandleNative = Int32 Function(IntPtr);
 typedef _CloseHandleDart = int Function(int);
 typedef _GetExitCodeProcessNative = Int32 Function(IntPtr, Pointer<Uint32>);
 typedef _GetExitCodeProcessDart = int Function(int, Pointer<Uint32>);
-typedef _TerminateProcessNative = Int32 Function(IntPtr, Uint32);
-typedef _TerminateProcessDart = int Function(int, int);
 
 class WindowsElevateResult {
   const WindowsElevateResult({
     required this.cancelled,
     required this.exitCode,
     this.error = '',
+    this.timedOut = false,
   });
 
   final bool cancelled;
   final int exitCode;
   final String error;
+  /// 等待超时。进程可能仍在跑，调用方应继续轮询结果文件，不要当彻底失败。
+  final bool timedOut;
 }
 
 class ElevatedLaunchResult {
@@ -147,7 +148,7 @@ ElevatedLaunchResult launchElevated({
 WindowsElevateResult runElevatedWorker({
   required String executable,
   required String parameters,
-  Duration timeout = const Duration(seconds: 15),
+  Duration timeout = const Duration(seconds: 120),
 }) {
   if (!Platform.isWindows) {
     throw UnsupportedError('仅支持 Windows。');
@@ -170,10 +171,6 @@ WindowsElevateResult runElevatedWorker({
   final getExitCodeProcess = kernel32
       .lookupFunction<_GetExitCodeProcessNative, _GetExitCodeProcessDart>(
         'GetExitCodeProcess',
-      );
-  final terminateProcess = kernel32
-      .lookupFunction<_TerminateProcessNative, _TerminateProcessDart>(
-        'TerminateProcess',
       );
 
   final info = calloc<_ShellExecuteInfoW>();
@@ -218,11 +215,12 @@ WindowsElevateResult runElevatedWorker({
           : timeout.inMilliseconds;
       final wait = waitForSingleObject(process, waitMs);
       if (wait == _waitTimeout) {
-        terminateProcess(process, 1);
+        // 不杀进程：环境变量可能已写入，脚本还在广播 WM_SETTINGCHANGE。
+        // 杀掉会导致结果文件永远写不出，上层误报失败。
         return WindowsElevateResult(
           cancelled: false,
-          exitCode: 1,
-          error: '操作超时（${timeout.inSeconds}s）：提权脚本未完成。',
+          exitCode: _waitTimeout,
+          timedOut: true,
         );
       }
       if (wait != _waitObject0) {

@@ -24,6 +24,9 @@ import 'package:androidstudiowinhelper/core/as_first_run_sdk_config.dart';
 import 'package:androidstudiowinhelper/core/install_session.dart';
 import 'package:androidstudiowinhelper/core/installer_path_interceptor.dart';
 import 'package:androidstudiowinhelper/core/log_manager.dart';
+import 'package:androidstudiowinhelper/core/powershell_runner.dart';
+import 'package:androidstudiowinhelper/core/script_locator.dart';
+import 'package:androidstudiowinhelper/core/seven_zip_locator.dart';
 import 'package:androidstudiowinhelper/pages/install_env_wizard.dart';
 import 'package:androidstudiowinhelper/pages/installer_intercept_panel.dart';
 import 'package:androidstudiowinhelper/pages/shared_widgets.dart';
@@ -238,6 +241,9 @@ class _DownloadTabState extends State<DownloadTab> {
     }
 
     try {
+      await resolveSevenZip();
+      await resolveExtractAndroidStudioScript();
+
       final resolved = await AsFirstRunSdkConfig.resolvePaths(preferred: paths);
       final installerPath = File(task.filePath).absolute.path;
       if (!File(installerPath).existsSync()) {
@@ -257,10 +263,15 @@ class _DownloadTabState extends State<DownloadTab> {
         interceptor: interceptor,
       );
     } catch (e) {
+      LogManager.instance.write('Install', '无法开始解包安装: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('无法开始解包安装: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '无法开始解包安装: ${PowerShellRunner.describeFailure(e)}',
+          ),
+        ),
+      );
     }
   }
 

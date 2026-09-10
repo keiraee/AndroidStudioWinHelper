@@ -80,11 +80,26 @@ class EnvPathManager {
   }
 
   /// 选盘后提权创建 `{盘}:\Android`，确认该盘可写。
-  Future<EnvPathWriteResult> prepareAndroidRoot(String rootPath) {
+  Future<EnvPathWriteResult> prepareAndroidRoot(String rootPath) async {
     LogManager.instance.write('EnvPath', '准备 Android 根目录: $rootPath');
-    return _elevatedWrite(
-      scriptArgs: ['-Write', '-PrepareRoot', '-RootPath', rootPath],
-    );
+    try {
+      return await _elevatedWrite(
+        scriptArgs: ['-Write', '-PrepareRoot', '-RootPath', rootPath],
+      );
+    } catch (e) {
+      if (Directory(rootPath).existsSync()) {
+        LogManager.instance.write(
+          'EnvPath',
+          '准备根目录回报失败但目录已存在，视为成功: $e',
+        );
+        return EnvPathWriteResult(
+          success: true,
+          variable: 'ROOT',
+          value: rootPath,
+        );
+      }
+      throw StateError(PowerShellRunner.describeFailure(e));
+    }
   }
 
   /// 提权把 [from] 目录的内容整体迁移到 [to]（robocopy /MOVE）。
@@ -114,6 +129,17 @@ class EnvPathManager {
       '${appendPath.isEmpty ? '' : ' | PATH追加: ${appendPath.join('; ')}'}'
       '${removePath.isEmpty ? '' : ' | PATH移除: ${removePath.join('; ')}'}',
     );
+
+    final already = await recoverBatchIfWritten(variables: variables);
+    if (already != null) {
+      LogManager.instance.write(
+        'EnvPath',
+        '系统环境变量已是目标值，跳过提权写入',
+      );
+      _logBatchResult(already);
+      return already;
+    }
+
     final payload = {
       'createDir': createDir,
       'variables': [
@@ -134,25 +160,130 @@ class EnvPathManager {
       final raw = await _elevatedWriteRaw(
         scriptArgs: ['-Write', '-BatchFile', batchFile.path],
         createDir: false,
+        untilReady: () async {
+          return (await recoverBatchIfWritten(variables: variables)) != null;
+        },
       );
-      final result = EnvPathBatchWriteResult.fromJson(raw);
-      for (final item in result.items) {
-        LogManager.instance.write(
-          'EnvPath',
-          '批量写入结果 ${item.variable}: success=${item.success} '
-          'value=${item.value} error=${item.error}',
-        );
+      if (raw['recovered'] == true) {
+        final recovered = await recoverBatchIfWritten(variables: variables);
+        if (recovered != null) {
+          _logBatchResult(recovered);
+          return recovered;
+        }
       }
-      LogManager.instance.write(
-        'EnvPath',
-        '批量写入完成 success=${result.success} error=${result.error}',
-      );
+      final result = EnvPathBatchWriteResult.fromJson(raw);
+      _logBatchResult(result);
       return result;
+    } catch (e) {
+      LogManager.instance.write('EnvPath', '批量写入异常，尝试回读 Machine 变量: $e');
+      final recovered = await recoverBatchIfWritten(variables: variables);
+      if (recovered != null) {
+        LogManager.instance.write('EnvPath', '回读确认环境变量已写入，继续安装');
+        return recovered;
+      }
+      throw StateError(PowerShellRunner.describeFailure(e));
     } finally {
       try {
         batchFile.deleteSync();
       } catch (_) {}
     }
+  }
+
+  void _logBatchResult(EnvPathBatchWriteResult result) {
+    for (final item in result.items) {
+      LogManager.instance.write(
+        'EnvPath',
+        '批量写入结果 ${item.variable}: success=${item.success} '
+        'value=${item.value} error=${item.error}',
+      );
+    }
+    LogManager.instance.write(
+      'EnvPath',
+      '批量写入完成 success=${result.success} error=${result.error}',
+    );
+  }
+
+  /// 用 Machine 环境变量回读确认是否已经是目标值。
+  Future<EnvPathBatchWriteResult?> recoverBatchIfWritten({
+    required Map<String, String> variables,
+  }) async {
+    if (variables.isEmpty) return null;
+    final current = await readMachineVariablesFast(variables.keys.toList());
+    final items = <EnvPathWriteResult>[];
+    var allOk = true;
+    for (final entry in variables.entries) {
+      final actual = current[entry.key] ?? '';
+      final ok = sameEnvPath(actual, entry.value);
+      if (!ok) allOk = false;
+      items.add(
+        EnvPathWriteResult(
+          success: ok,
+          variable: entry.key,
+          value: actual.isEmpty ? entry.value : actual,
+          error: ok ? '' : '回读不一致: 期望 ${entry.value} , 实际 $actual',
+        ),
+      );
+    }
+    if (!allOk) return null;
+    return EnvPathBatchWriteResult(success: true, items: items);
+  }
+
+  static bool sameEnvPath(String a, String b) {
+    String norm(String raw) {
+      var p = raw.trim().replaceAll('/', r'\');
+      while (p.endsWith(r'\') && p.length > 3) {
+        p = p.substring(0, p.length - 1);
+      }
+      return p.toLowerCase();
+    }
+
+    return norm(a) == norm(b);
+  }
+
+  static const _machineEnvRegKey =
+      r'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+
+  /// 直接 `reg query` 读取 Machine 环境变量，比拉起 PowerShell 快，适合轮询。
+  Future<Map<String, String>> readMachineVariablesFast(
+    List<String> variables,
+  ) async {
+    if (!Platform.isWindows || variables.isEmpty) return const {};
+    try {
+      final result = await Process.run('reg', ['query', _machineEnvRegKey]);
+      if (result.exitCode != 0) {
+        return readMachineVariables(variables);
+      }
+      final parsed = _parseRegQuery(result.stdout as String? ?? '');
+      final wanted = <String, String>{};
+      for (final name in variables) {
+        String? value;
+        for (final entry in parsed.entries) {
+          if (entry.key.toLowerCase() == name.toLowerCase()) {
+            value = entry.value;
+            break;
+          }
+        }
+        if (value != null && value.trim().isNotEmpty) {
+          wanted[name] = value.trim();
+        }
+      }
+      return wanted;
+    } catch (e) {
+      LogManager.instance.write('EnvPath', 'reg query 失败，回退 PowerShell: $e');
+      return readMachineVariables(variables);
+    }
+  }
+
+  static Map<String, String> _parseRegQuery(String stdout) {
+    final map = <String, String>{};
+    final re = RegExp(
+      r'^\s+(\S+)\s+REG_(?:SZ|EXPAND_SZ)\s+(.*)$',
+      multiLine: true,
+    );
+    for (final match in re.allMatches(stdout)) {
+      map[match.group(1)!] = match.group(2)!.trim();
+    }
+    return map;
   }
 
   /// 读取指定变量在 Machine 作用域下的当前值（空字符串表示未设置）。
@@ -343,6 +474,7 @@ if ($result.Count -eq 0) { '{}' } else { $result | ConvertTo-Json -Compress }
   Future<Map<String, dynamic>> _elevatedWriteRaw({
     required List<String> scriptArgs,
     bool createDir = false,
+    Future<bool> Function()? untilReady,
   }) async {
     if (!Platform.isWindows) {
       throw UnsupportedError('环境变量写入仅支持 Windows。');
@@ -356,6 +488,7 @@ if ($result.Count -eq 0) { '{}' } else { $result | ConvertTo-Json -Compress }
       return await _doElevatedWriteJson(
         scriptArgs: scriptArgs,
         createDir: createDir,
+        untilReady: untilReady,
       );
     } finally {
       completer.complete();
@@ -377,6 +510,7 @@ if ($result.Count -eq 0) { '{}' } else { $result | ConvertTo-Json -Compress }
   Future<Map<String, dynamic>> _doElevatedWriteJson({
     required List<String> scriptArgs,
     bool createDir = false,
+    Future<bool> Function()? untilReady,
   }) async {
     final scriptPath = await resolveConfigEnvPathsScript();
     final scriptFile = File(scriptPath);
@@ -398,16 +532,16 @@ if ($result.Count -eq 0) { '{}' } else { $result | ConvertTo-Json -Compress }
     final result = await _runner.runElevated(
       scriptPath: scriptFile.absolute.path,
       extraArgs: args,
-      timeout: const Duration(seconds: 15),
+      timeout: const Duration(seconds: 30),
+      untilReady: untilReady,
     );
 
-    // 读取结果文件
+    if (result.jsonResult != null) {
+      return result.jsonResult!;
+    }
+
     final resultFileObj = File(resultFile);
     if (!resultFileObj.existsSync()) {
-      // 如果 runElevated 没有抛异常但结果文件不存在，用 result 的 jsonResult
-      if (result.jsonResult != null) {
-        return result.jsonResult!;
-      }
       throw StateError('写入失败：未收到结果文件。');
     }
 
