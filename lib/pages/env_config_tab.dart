@@ -7,6 +7,8 @@ import 'package:androidstudiowinhelper/core/log_manager.dart';
 import 'package:androidstudiowinhelper/core/models/env_path_config.dart';
 import 'package:androidstudiowinhelper/core/models/scan_progress.dart';
 import 'package:androidstudiowinhelper/pages/shared_widgets.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 /// 旧目录已有内容时用户的选择。
 enum _MigrationChoice { move, keepInPlace, cancel }
@@ -183,9 +185,11 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
           children: [
             Text('$variable 当前指向的目录不是空的：'),
             const SizedBox(height: 6),
-            Text(
+            SelectableText(
               oldValue,
-              style: const TextStyle(fontFamily: 'Consolas', fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
             ),
             Text('$approx${probe.files} 个文件 · $approx${_formatBytes(probe.bytes)}'),
             const SizedBox(height: 12),
@@ -197,7 +201,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
             const SizedBox(height: 12),
             Text(
               '目标目录：$newValue',
-              style: const TextStyle(fontFamily: 'Consolas', fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
             ),
           ],
         ),
@@ -239,13 +245,17 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
               Text('变量：$variable'),
               const SizedBox(height: 4),
               if (oldValue.isNotEmpty)
-                Text(
+                SelectableText(
                   '原值：$oldValue',
-                  style: const TextStyle(fontFamily: 'Consolas', fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
                 ),
-              Text(
+              SelectableText(
                 '新值：$newValue',
-                style: const TextStyle(fontFamily: 'Consolas', fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
               ),
               if (willMove) ...[
                 const SizedBox(height: 10),
@@ -255,14 +265,18 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                 const SizedBox(height: 10),
                 const Text('同时同步系统 PATH：'),
                 for (final p in removePath)
-                  Text(
+                  SelectableText(
                     '  − $p',
-                    style: const TextStyle(fontFamily: 'Consolas', fontSize: 12),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
                   ),
                 for (final p in appendPath)
-                  Text(
+                  SelectableText(
                     '  + $p',
-                    style: const TextStyle(fontFamily: 'Consolas', fontSize: 12),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
                   ),
               ],
               const SizedBox(height: 12),
@@ -1074,11 +1088,11 @@ class _EnvPathCard extends StatelessWidget {
   final VoidCallback? onClear;
   final VoidCallback? onUseDefault;
 
-  Color _statusColor(BuildContext context) {
-    if (item.deprecated) return Theme.of(context).colorScheme.error;
-    if (item.source == 'NotSet') return Theme.of(context).colorScheme.outline;
-    if (item.exists) return Colors.green;
-    return Theme.of(context).colorScheme.error;
+  MimoTone _statusTone() {
+    if (item.deprecated) return MimoTone.danger;
+    if (item.source == 'NotSet') return MimoTone.muted;
+    if (item.exists) return MimoTone.ok;
+    return MimoTone.danger;
   }
 
   String _statusLabel() {
@@ -1101,168 +1115,146 @@ class _EnvPathCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final c = context.c;
+    final theme = Theme.of(context);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    return MimoPanel(
+      title: item.variable,
+      dot: _statusTone(),
+      action: MimoChip(
+        label: _statusLabel(),
+        tone: _statusTone(),
+        selected: false,
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(_varIcon(), size: 16, color: c.ink2),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: theme.textTheme.bodySmall?.copyWith(color: c.ink2),
+                ),
+              ),
+            ],
+          ),
+          if (item.deprecationHint.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              item.deprecationHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: context.mimo.tone(MimoTone.danger),
+              ),
+            ),
+          ],
+          if (item.currentValue.isNotEmpty) ...[
+            const SizedBox(height: 12),
             Row(
               children: [
-                Icon(_varIcon(), size: 20, color: colorScheme.primary),
+                Text(
+                  '当前值',
+                  style: theme.textTheme.labelSmall?.copyWith(color: c.ink3),
+                ),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    item.variable,
-                    style: textTheme.titleSmall?.copyWith(
-                      fontFamily: 'Consolas',
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: _statusColor(context).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _statusColor(context).withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Text(
-                    _statusLabel(),
-                    style: textTheme.labelSmall?.copyWith(
-                      color: _statusColor(context),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    item.currentValue,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                CopyButton(value: item.currentValue),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 12,
+              children: [
+                Text(
+                  '来源：${item.source}',
+                  style: theme.textTheme.labelSmall?.copyWith(color: c.ink3),
+                ),
+                if (item.exists && item.sizeHuman.isNotEmpty)
+                  Text(
+                    '大小：${item.sizeHuman}',
+                    style: theme.textTheme.labelSmall?.copyWith(color: c.ink3),
+                  ),
+              ],
+            ),
+          ],
+          if (item.currentValue.isEmpty) ...[
+            const SizedBox(height: 12),
             Text(
-              item.label,
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+              '未设置',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: c.ink3,
+                fontStyle: FontStyle.italic,
               ),
             ),
-            if (item.deprecationHint.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                item.deprecationHint,
-                style: textTheme.bodySmall?.copyWith(color: colorScheme.error),
-              ),
-            ],
-            const SizedBox(height: 12),
-            if (item.currentValue.isNotEmpty) ...[
-              Row(
-                children: [
-                  Text(
-                    '当前值：',
-                    style: textTheme.labelMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Expanded(
-                    child: SelectableText(
-                      item.currentValue,
-                      style: textTheme.bodySmall?.copyWith(
-                        fontFamily: 'Consolas',
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  CopyButton(value: item.currentValue),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 12,
-                children: [
-                  Text(
-                    '来源：${item.source}',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (item.exists && item.sizeHuman.isNotEmpty)
-                    Text(
-                      '大小：${item.sizeHuman}',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-            if (item.currentValue.isEmpty)
-              Text(
-                '未设置',
-                style: textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            const SizedBox(height: 12),
-            if (onClear != null)
-              OutlinedButton.icon(
-                onPressed: onClear,
-                icon: const Icon(Icons.delete_outline, size: 16),
-                label: const Text('清除该变量'),
-              ),
-            if (onClear == null && controller != null) ...[
-              TextField(
-                controller: controller,
-                style: textTheme.bodySmall?.copyWith(fontFamily: 'Consolas'),
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: '新路径',
-                  hintText: item.suggestedDefault.isNotEmpty
-                      ? item.suggestedDefault
-                      : '输入新路径',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final value = controller!.text.trim();
-                      if (value.isNotEmpty) onApply(value);
-                    },
-                    icon: const Icon(Icons.check, size: 16),
-                    label: const Text('应用'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final value = controller!.text.trim();
-                      if (value.isNotEmpty) onApplyWithDir(value);
-                    },
-                    icon: const Icon(Icons.create_new_folder_outlined, size: 16),
-                    label: const Text('创建目录并应用'),
-                  ),
-                  if (onUseDefault != null &&
-                      item.suggestedDefault.isNotEmpty &&
-                      item.suggestedDefault != controller!.text)
-                    TextButton(
-                      onPressed: onUseDefault,
-                      child: const Text('使用默认值'),
-                    ),
-                ],
-              ),
-            ],
           ],
-        ),
+          const SizedBox(height: 12),
+          if (onClear != null)
+            OutlinedButton.icon(
+              onPressed: onClear,
+              icon: const Icon(Icons.delete_outline, size: 16),
+              label: const Text('清除该变量'),
+            ),
+          if (onClear == null && controller != null) ...[
+            TextField(
+              controller: controller,
+              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                labelText: '新路径',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final value = controller!.text.trim();
+                    if (value.isNotEmpty) onApply(value);
+                  },
+                  icon: const Icon(Icons.check, size: 16),
+                  label: const Text('应用'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final value = controller!.text.trim();
+                    if (value.isNotEmpty) onApplyWithDir(value);
+                  },
+                  icon: const Icon(Icons.create_new_folder_outlined, size: 16),
+                  label: const Text('创建目录并应用'),
+                ),
+                if (onUseDefault != null &&
+                    item.suggestedDefault.isNotEmpty &&
+                    item.suggestedDefault != controller!.text)
+                  TextButton(
+                    onPressed: onUseDefault,
+                    child: const Text('使用默认值'),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
 }
+
 
 class _PathEntryTile extends StatelessWidget {
   const _PathEntryTile({
@@ -1275,55 +1267,44 @@ class _PathEntryTile extends StatelessWidget {
   final VoidCallback onAppend;
   final VoidCallback onAppendWithDir;
 
+  MimoTone _statusTone() {
+    if (entry.inPath) return MimoTone.ok;
+    if (entry.exists) return MimoTone.blue;
+    return MimoTone.muted;
+  }
+
+  String _statusLabel() {
+    if (entry.inPath) return '已在 PATH';
+    if (entry.exists) return '未在 PATH';
+    return '目录不存在';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    Color statusColor;
-    String statusLabel;
-    if (entry.inPath) {
-      statusColor = Colors.green;
-      statusLabel = '已在 PATH';
-    } else if (entry.exists) {
-      statusColor = colorScheme.tertiary;
-      statusLabel = '未在 PATH';
-    } else {
-      statusColor = colorScheme.outline;
-      statusLabel = '目录不存在';
-    }
+    final c = context.c;
+    final theme = Theme.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: statusColor.withValues(alpha: 0.35)),
-            ),
-            child: Text(
-              statusLabel,
-              style: textTheme.labelSmall?.copyWith(
-                color: statusColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          MimoChip(
+            label: _statusLabel(),
+            tone: _statusTone(),
+            selected: false,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.subDir, style: textTheme.bodySmall),
+                Text(entry.subDir, style: theme.textTheme.bodySmall),
                 if (entry.fullPath.isNotEmpty)
-                  Text(
+                  SelectableText(
                     entry.fullPath,
-                    style: textTheme.labelSmall?.copyWith(
-                      fontFamily: 'Consolas',
-                      color: colorScheme.onSurfaceVariant,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: c.ink3,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
