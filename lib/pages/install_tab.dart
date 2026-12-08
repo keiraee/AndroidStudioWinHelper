@@ -8,6 +8,8 @@ import 'package:androidstudiowinhelper/core/models/android_studio_install.dart';
 import 'package:androidstudiowinhelper/core/models/scan_progress.dart';
 import 'package:androidstudiowinhelper/core/scan_cache.dart';
 import 'package:androidstudiowinhelper/pages/shared_widgets.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 class InstallTab extends StatefulWidget {
   const InstallTab({super.key, this.onNavigateTab});
@@ -187,17 +189,14 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10, top: 4),
       child: Row(
         children: [
-          Icon(
-            emphasize
-                ? Icons.warning_amber_rounded
-                : Icons.check_circle_outline,
-            size: 18,
-            color: emphasize ? colorScheme.error : colorScheme.primary,
+          MimoDot(
+            tone: emphasize ? MimoTone.danger : MimoTone.ok,
+            size: 8,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -207,13 +206,13 @@ class _SectionLabel extends StatelessWidget {
                 Text(
                   '$title（$count）',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: emphasize ? colorScheme.error : null,
+                    color: emphasize ? c.live : null,
                   ),
                 ),
                 Text(
                   subtitle,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                    color: c.ink2,
                   ),
                 ),
               ],
@@ -251,64 +250,27 @@ class _InstallCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     final sources = install.source
         .split('；')
         .where((s) => s.trim().isNotEmpty)
         .toList();
-    final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: MimoPanel(
+        title: '[$index] ${install.name.isEmpty ? 'Android Studio' : install.name}',
+        dot: isSelected ? MimoTone.blue : null,
+        action: _androidHomeActive
+            ? MimoChip(
+                label: 'ANDROID_HOME',
+                icon: Icons.check_circle,
+                selected: true,
+              )
+            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '[$index] ${install.name.isEmpty ? 'Android Studio' : install.name}',
-                    style: Theme.of(context).textTheme.titleSmall,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (_androidHomeActive) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'ANDROID_HOME',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-                if (isSelected) ...[
-                  const SizedBox(width: 8),
-                  const Icon(Icons.star, color: Colors.amber, size: 20),
-                  if (selectionReason != null) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                      selectionReason!.label,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ],
-            ),
-            const SizedBox(height: 10),
             InfoChipRow(label: '安装路径', value: install.path),
             InfoChipRow(label: '版本', value: install.version),
             InfoChipRow(label: '构建号', value: install.build),
@@ -320,12 +282,7 @@ class _InstallCard extends StatelessWidget {
               InfoChipRow(label: 'SDK 路径', value: install.sdkPath),
             if (sources.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(
-                '检测来源',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
+              MimoMicroLabel('检测来源'),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -363,46 +320,21 @@ class _ResidueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      color: colorScheme.errorContainer.withValues(alpha: 0.25),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: MimoPanel(
+        title: '[$index] ${residue.name}',
+        dot: MimoTone.danger,
+        tint: mimoTint(context, MimoTone.danger),
+        action: MimoMicroLabel(residue.kindLabel, color: c.live),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.delete_forever_outlined,
-                  size: 18,
-                  color: colorScheme.error,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '[$index] ${residue.name}',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleSmall?.copyWith(color: colorScheme.error),
-                  ),
-                ),
-                Text(
-                  residue.kindLabel,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: colorScheme.error),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
             Text(
               residue.reason,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 10),
             if (residue.path.isNotEmpty)
@@ -441,43 +373,15 @@ class _SourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     if (_isRunning) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.green.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.green.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.play_circle_fill,
-              size: 14,
-              color: Colors.green.shade700,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Colors.green.shade700,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+      return MimoChip(
+        label: label,
+        icon: Icons.play_circle_fill,
+        tone: MimoTone.ok,
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: Text(label, style: Theme.of(context).textTheme.labelSmall),
-    );
+    return MimoChip(label: label);
   }
 }

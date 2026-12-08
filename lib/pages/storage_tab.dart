@@ -7,6 +7,8 @@ import 'package:androidstudiowinhelper/core/models/data_dir_entry.dart';
 import 'package:androidstudiowinhelper/core/models/scan_progress.dart';
 import 'package:androidstudiowinhelper/core/scan_cache.dart';
 import 'package:androidstudiowinhelper/pages/shared_widgets.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 class StorageTab extends StatefulWidget {
   const StorageTab({super.key, this.onNavigateTab});
@@ -149,129 +151,107 @@ class _StorageEntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
     final textTheme = Theme.of(context).textTheme;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: _CategoryIcon(category: entry.category),
-        title: Row(
-          children: [
-            Flexible(
-              child: Text(entry.label, style: textTheme.titleSmall),
-            ),
-            if (entry.isOrphan) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  '残留',
-                  style: textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onErrorContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-            if (entry.isActive && entry.activeSource.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: colorScheme.outlineVariant),
-                ),
-                child: Text(
-                  entry.activeSource,
-                  style: textTheme.labelSmall?.copyWith(
-                    fontFamily: 'Consolas',
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-        subtitle: Text(
-          entry.path,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: textTheme.bodySmall?.copyWith(
-            fontFamily: 'Consolas',
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-        trailing: Text(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MimoPanel(
+        title: entry.label,
+        dot: entry.isOrphan ? MimoTone.danger : null,
+        meta: entry.isActive && entry.activeSource.isNotEmpty
+            ? MimoMicroLabel(entry.activeSource, color: c.ink2)
+            : null,
+        action: Text(
           entry.exists ? entry.sizeHuman : '—',
-          style: textTheme.labelLarge?.copyWith(
-            color: entry.exists ? colorScheme.primary : colorScheme.onSurfaceVariant,
+          style: TextStyle(
+            fontFamily: MimoFont.latin,
+            fontFamilyFallback: MimoFont.fallback,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: entry.exists ? c.ink : c.ink3,
           ),
         ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (entry.path.isNotEmpty && Directory(entry.path).existsSync())
-                  OpenFolderRow(path: entry.path),
-                if (entry.notes.isNotEmpty)
-                  InfoRow(label: '说明', value: entry.notes),
-                if (entry.subEntries.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    '子目录',
-                    style: textTheme.labelMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: SelectableText(
+            entry.path,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: MimoFont.latin,
+              fontFamilyFallback: MimoFont.fallback,
+              fontSize: 11.5,
+              color: c.ink2,
+            ),
+          ),
+        ),
+        footer: entry.path.isEmpty || !Directory(entry.path).existsSync()
+            ? null
+            : _buildFooter(context, entry),
+      ),
+    );
+  }
+
+  Widget _buildFooter(BuildContext context, DataDirEntry entry) {
+    final c = context.c;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (entry.notes.isNotEmpty) ...[
+          MimoMicroLabel('说明'),
+          const SizedBox(height: 2),
+          SelectableText(
+            entry.notes,
+            style: TextStyle(fontSize: 12, color: c.ink2),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (entry.subEntries.isNotEmpty) ...[
+          MimoMicroLabel('子目录'),
+          const SizedBox(height: 6),
+          for (final sub in entry.subEntries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  if (sub.path.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: CopyButton(value: sub.path),
+                    ),
+                  Expanded(
+                    child: SelectableText(
+                      sub.name,
+                      style: TextStyle(fontSize: 12, color: c.ink),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  for (final sub in entry.subEntries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        children: [
-                          if (sub.path.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: CopyButton(value: sub.path),
-                            ),
-                          Flexible(child: Text(sub.name)),
-                          SizedBox(
-                            width: _sizeWidth,
-                            child: Text(
-                              sub.exists ? sub.sizeHuman : '—',
-                              textAlign: TextAlign.right,
-                              style: textTheme.labelMedium?.copyWith(
-                                color: sub.exists ? null : colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: _actionWidth,
-                            child: sub.path.isNotEmpty &&
-                                    Directory(sub.path).existsSync()
-                                ? FolderButton(
-                                    onTap: () => openInExplorer(sub.path),
-                                  )
-                                : null,
-                          ),
-                        ],
+                  SizedBox(
+                    width: _sizeWidth,
+                    child: SelectableText(
+                      sub.exists ? sub.sizeHuman : '—',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontFamily: MimoFont.latin,
+                        fontFamilyFallback: MimoFont.fallback,
+                        fontSize: 12,
+                        color: sub.exists ? c.ink : c.ink3,
                       ),
                     ),
+                  ),
+                  SizedBox(
+                    width: _actionWidth,
+                    child: sub.path.isNotEmpty &&
+                            Directory(sub.path).existsSync()
+                        ? FolderButton(
+                            onTap: () => openInExplorer(sub.path),
+                          )
+                        : null,
+                  ),
                 ],
-              ],
+              ),
             ),
-          ),
         ],
-      ),
+      ],
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:androidstudiowinhelper/core/installer_path_interceptor.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 Future<void> showInstallerInterceptPanel({
   required BuildContext context,
@@ -140,88 +142,74 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
   }
 
   Widget _buildExtractProgress(ThemeData theme, ColorScheme colorScheme) {
+    final c = context.c;
     final percent = _status.extractPercent.clamp(0, 100);
     final hasFileStats = _status.extractTotalFiles > 0;
     final currentFile = _status.extractCurrentFile?.trim() ?? '';
     final targetDir = _status.nsisDirArg?.trim() ?? '';
 
-    return Container(
-      width: double.infinity,
-      height: _panelHeight,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colorScheme.outlineVariant),
+    return MimoStatusCard(
+      title: '解包进度',
+      dot: MimoTone.blue,
+      status: Text(
+        _phaseLabel(_status.phase),
+        style: TextStyle(
+          fontFamily: MimoFont.latin,
+          fontFamilyFallback: MimoFont.fallback,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: c.accent,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                '解包进度',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                _phaseLabel(_status.phase),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(2),
             child: LinearProgressIndicator(
               value: percent > 0 ? percent / 100.0 : null,
-              minHeight: 6,
+              minHeight: 4,
+              backgroundColor: c.surface3,
             ),
           ),
-          const SizedBox(height: 8),
-          _ellipsisText(
-            text: [
+          const SizedBox(height: 10),
+          SelectableText(
+            [
               '$percent%',
               if (hasFileStats)
                 '文件 ${_status.extractDoneFiles}/${_status.extractTotalFiles}',
             ].join(' · '),
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontFamily: 'Consolas',
-              color: colorScheme.onSurfaceVariant,
+            style: TextStyle(
+              fontFamily: MimoFont.latin,
+              fontFamilyFallback: MimoFont.fallback,
+              fontSize: 11.5,
+              color: c.ink2,
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            '目标目录',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+          MimoMicroLabel('目标目录'),
+          SelectableText(
+            targetDir.isEmpty ? '—' : targetDir,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: MimoFont.latin,
+              fontFamilyFallback: MimoFont.fallback,
+              fontSize: 11.5,
+              color: c.ink2,
             ),
-          ),
-          _ellipsisText(
-            text: targetDir.isEmpty ? '—' : targetDir,
-            style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'Consolas'),
           ),
           const SizedBox(height: 8),
-          Text(
-            '当前文件',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
+          MimoMicroLabel('当前文件'),
           Expanded(
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: _ellipsisText(
-                text: currentFile.isEmpty ? '—' : currentFile,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'Consolas',
-                  color: colorScheme.onSurfaceVariant,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                currentFile.isEmpty ? '—' : currentFile,
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 11.5,
+                  color: c.ink2,
                 ),
-                maxLines: 2,
               ),
             ),
           ),

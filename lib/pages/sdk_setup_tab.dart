@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:androidstudiowinhelper/core/sdk_setup_manager.dart';
 import 'package:androidstudiowinhelper/pages/shared_widgets.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 class SdkSetupTab extends StatefulWidget {
   const SdkSetupTab({super.key});
@@ -140,39 +142,55 @@ class _SdkSetupTabState extends State<SdkSetupTab> {
           ),
           const SizedBox(height: 16),
           if (_loading)
-            Card(
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: MimoStatusCard(
+                title: 'SDK 管理',
+                dot: MimoTone.blue,
+                status: Text(
+                  '$_percent%',
+                  style: TextStyle(
+                    fontFamily: MimoFont.latin,
+                    fontFamilyFallback: MimoFont.fallback,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.c.ink,
+                  ),
+                ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    LinearProgressIndicator(
-                      value: _percent > 0 ? _percent / 100 : null,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: _percent > 0 ? _percent / 100 : null,
+                        minHeight: 4,
+                        backgroundColor: context.c.surface3,
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      '$_percent% — $_message',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                    const SizedBox(height: 10),
+                    SelectableText(
+                      _message,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.c.ink2,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
           if (_actionResult != null)
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              color: _actionResult!.success
-                  ? Colors.green.withValues(alpha: 0.1)
-                  : Colors.red.withValues(alpha: 0.1),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: MimoPanel(
+                title: _actionResult!.success ? '操作成功' : '操作失败',
+                dot: _actionResult!.success ? MimoTone.ok : MimoTone.danger,
+                tint: _actionResult!.success
+                    ? mimoTint(context, MimoTone.ok)
+                    : mimoTint(context, MimoTone.danger),
+                child: SelectableText(
                   _actionResult!.message,
-                  style: TextStyle(
-                    color: _actionResult!.success
-                        ? Colors.green.shade800
-                        : Colors.red.shade800,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ),
@@ -250,47 +268,24 @@ class _SdkSetupTabState extends State<SdkSetupTab> {
 
   Widget _buildSdkInfoCard(SdkStatus? status) {
     if (status == null) return const SizedBox.shrink();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.folder_outlined,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SelectableText(
-                    status.sdkDir,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(fontFamily: 'Consolas'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(
-                  status.hasJava ? Icons.check_circle : Icons.error_outline,
-                  size: 18,
-                  color: status.hasJava ? Colors.green : Colors.red,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  status.hasJava ? 'Java: 已安装' : 'Java: 未检测到',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MimoStatusCard(
+        title: 'SDK 路径',
+        dot: status.hasJava ? MimoTone.ok : MimoTone.danger,
+        strip: MimoKvStrip(
+          items: [
+            MimoKv(label: '已安装', value: status.hasJava ? '是' : '否'),
           ],
+        ),
+        footer: SelectableText(
+          status.sdkDir,
+          style: TextStyle(
+            fontFamily: MimoFont.latin,
+            fontFamilyFallback: MimoFont.fallback,
+            fontSize: 11.5,
+            color: context.c.ink2,
+          ),
         ),
       ),
     );
@@ -299,20 +294,18 @@ class _SdkSetupTabState extends State<SdkSetupTab> {
   Widget _sectionTitle(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+      child: MimoMicroLabel(title),
     );
   }
 
   Widget _buildNetworkConfigCard() {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MimoPanel(
+        title: '下载源',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('下载源', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _mirror,
               isDense: true,
@@ -335,11 +328,10 @@ class _SdkSetupTabState extends State<SdkSetupTab> {
               onChanged: (v) => setState(() => _mirror = v ?? 'flutter'),
             ),
             const SizedBox(height: 12),
+            MimoMicroLabel('代理地址（可选）'),
+            const SizedBox(height: 4),
             TextField(
               controller: _sdkProxyController,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(fontFamily: 'Consolas'),
               decoration: const InputDecoration(
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(
@@ -348,7 +340,6 @@ class _SdkSetupTabState extends State<SdkSetupTab> {
                 ),
                 border: OutlineInputBorder(),
                 hintText: '留空不使用代理',
-                labelText: '代理地址（可选）',
               ),
             ),
           ],
@@ -367,35 +358,28 @@ class _SdkSetupTabState extends State<SdkSetupTab> {
       ('extras;google;Android_Emulator_Hypervisor_Driver', 'AEHD'),
     ];
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MimoPanel(
+        title: '快速安装核心包',
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Text('快速安装核心包', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (key, label) in quickPkgs)
-                  FilterChip(
-                    label: Text(label, style: const TextStyle(fontSize: 12)),
-                    selected: _selectedPackages.contains(key),
-                    onSelected: (sel) {
-                      setState(() {
-                        if (sel) {
-                          _selectedPackages.add(key);
-                        } else {
-                          _selectedPackages.remove(key);
-                        }
-                      });
-                    },
-                  ),
-              ],
-            ),
+            for (final (key, label) in quickPkgs)
+              MimoChip(
+                label: label,
+                selected: _selectedPackages.contains(key),
+                onTap: () {
+                  setState(() {
+                    if (_selectedPackages.contains(key)) {
+                      _selectedPackages.remove(key);
+                    } else {
+                      _selectedPackages.add(key);
+                    }
+                  });
+                },
+              ),
           ],
         ),
       ),
@@ -414,57 +398,36 @@ class _InstalledPackageTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 4),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Tooltip(
-                message: package.path.isNotEmpty
-                    ? '${package.path}  ${package.version}'
-                    : package.displayTitle,
-                excludeFromSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      package.displayTitle,
-                      style: const TextStyle(fontSize: 13),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (package.path.isNotEmpty)
-                      Text(
-                        '${package.path}  ${package.version}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontFamily: 'Consolas',
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
-                ),
-              ),
+    final c = context.c;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: MimoPanel(
+        title: package.displayTitle,
+        dot: MimoTone.ok,
+        action: Tooltip(
+          message: '卸载',
+          child: InkWell(
+            onTap: onUninstall,
+            borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Icon(Icons.delete_outline, size: 16, color: c.live),
             ),
-            IconButton(
-              icon: const Icon(
-                Icons.delete_outline,
-                size: 18,
-                color: Colors.red,
-              ),
-              tooltip: '卸载',
-              onPressed: onUninstall,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            ),
-          ],
+          ),
         ),
+        child: package.path.isNotEmpty
+            ? SelectableText(
+                '${package.path}  ${package.version}',
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 11.5,
+                  color: c.ink2,
+                ),
+              )
+            : null,
       ),
     );
   }
@@ -487,72 +450,54 @@ class _PackageCategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ExpansionTile(
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                category,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+    final c = context.c;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: MimoPanel(
+        title: category,
+        meta: MimoMicroLabel('${packages.length} 项'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: packages.map((pkg) {
+            final isInstalled = installed.contains(pkg);
+            final isSelected = selected.contains(pkg);
+            return InkWell(
+              onTap: isInstalled ? null : () => onToggle(pkg, !isSelected),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: isInstalled
+                          ? MimoDot(tone: MimoTone.ok, size: 8)
+                          : Checkbox(
+                              value: isSelected,
+                              onChanged: (v) => onToggle(pkg, v ?? false),
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SelectableText(
+                        pkg,
+                        style: TextStyle(
+                          fontFamily: MimoFont.latin,
+                          fontFamilyFallback: MimoFont.fallback,
+                          fontSize: 12,
+                          color: isInstalled ? c.green : c.ink,
+                        ),
+                        softWrap: true,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Text(
-              '${packages.length} 项',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+            );
+          }).toList(),
         ),
-        childrenPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        children: packages.map((pkg) {
-          final isInstalled = installed.contains(pkg);
-          final isSelected = selected.contains(pkg);
-          return InkWell(
-            onTap: isInstalled ? null : () => onToggle(pkg, !isSelected),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: isInstalled
-                        ? const Icon(
-                            Icons.check_circle,
-                            color: Colors.green,
-                            size: 18,
-                          )
-                        : Checkbox(
-                            value: isSelected,
-                            onChanged: (v) => onToggle(pkg, v ?? false),
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      pkg,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'Consolas',
-                        color: isInstalled ? Colors.green : null,
-                      ),
-                      softWrap: true,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }).toList(),
       ),
     );
   }
