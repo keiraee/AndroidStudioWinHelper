@@ -400,7 +400,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('${item.variable} 已更新为 $newValue'),
-            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            backgroundColor: context.c.accent,
           ),
         );
         await _loadConfig();
@@ -429,7 +429,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
             Text('变量：${item.variable}'),
             Text(
               '当前值：${item.currentValue}',
-              style: const TextStyle(fontFamily: 'Consolas', fontSize: 13),
+              style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 10),
             if (item.deprecationHint.isNotEmpty) Text(item.deprecationHint),
@@ -520,10 +520,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
                     '${entry.key} → ${entry.value}',
-                    style: const TextStyle(
-                      fontFamily: 'Consolas',
-                      fontSize: 13,
-                    ),
+                    style: const TextStyle(fontSize: 13),
                   ),
                 ),
               const SizedBox(height: 12),
@@ -575,7 +572,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
             const SizedBox(height: 4),
             Text(
               '填入：${item.suggestedDefault}',
-              style: const TextStyle(fontFamily: 'Consolas', fontSize: 13),
+              style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 10),
             const Text('只改输入框，不会写入系统。'),
@@ -661,31 +658,16 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                     child: Text(
                       '${item.variable}\n  ${item.currentValue.isEmpty ? '(未设置)' : item.currentValue}'
                       ' → ${newValues[item.variable]}',
-                      style: const TextStyle(
-                        fontFamily: 'Consolas',
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 if (removePath.isNotEmpty || appendPath.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   const Text('同时同步系统 PATH：'),
                   for (final p in removePath)
-                    Text(
-                      '  − $p',
-                      style: const TextStyle(
-                        fontFamily: 'Consolas',
-                        fontSize: 12,
-                      ),
-                    ),
+                    Text('  − $p', style: const TextStyle(fontSize: 12)),
                   for (final p in appendPath)
-                    Text(
-                      '  + $p',
-                      style: const TextStyle(
-                        fontFamily: 'Consolas',
-                        fontSize: 12,
-                      ),
-                    ),
+                    Text('  + $p', style: const TextStyle(fontSize: 12)),
                 ],
                 if (nonEmptyOld.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -775,7 +757,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('已成功配置 ${newValues.length} 个环境变量'),
-            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            backgroundColor: context.c.accent,
           ),
         );
       } else {
@@ -803,7 +785,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
           children: [
             const Text('将以下路径追加到系统 PATH：'),
             const SizedBox(height: 4),
-            Text(path, style: const TextStyle(fontFamily: 'Consolas')),
+            Text(path, style: const TextStyle()),
             if (createDir) ...[
               const SizedBox(height: 4),
               const Text('将自动创建目标目录（如不存在）'),
@@ -850,8 +832,8 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
               result.error.isNotEmpty ? result.error : '已将 $path 追加到系统 PATH',
             ),
             backgroundColor: result.error.isNotEmpty
-                ? Theme.of(context).colorScheme.tertiaryContainer
-                : Theme.of(context).colorScheme.primaryContainer,
+                ? context.c.live
+                : context.c.accent,
           ),
         );
         await _loadConfig();
@@ -931,6 +913,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
 
   Widget _groupTitle(String text, {String? subtitle}) {
     final theme = Theme.of(context);
+    final c = context.c;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 8),
       child: Column(
@@ -945,9 +928,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
           if (subtitle != null)
             Text(
               subtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: c.ink3),
             ),
         ],
       ),
@@ -1034,9 +1015,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                   const SizedBox(height: 4),
                   Text(
                     '修改 ANDROID_HOME 时，这里已在 PATH 的条目会自动跟着改到新路径。',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: context.c.ink3),
                   ),
                   const SizedBox(height: 12),
                   for (final entry in pathEntries)

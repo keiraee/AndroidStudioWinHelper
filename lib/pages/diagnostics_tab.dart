@@ -164,17 +164,14 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('已切换到 ${mirror.name} 镜像源'),
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          backgroundColor: context.c.accent,
         ),
       );
       setState(() => _currentMirror = mirror.name);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('应用镜像失败：$e'),
-          backgroundColor: Theme.of(context).colorScheme.errorContainer,
-        ),
+        SnackBar(content: Text('应用镜像失败：$e'), backgroundColor: context.c.live),
       );
     }
   }
@@ -212,7 +209,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('已执行：${fix.label}'),
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          backgroundColor: context.c.accent,
         ),
       );
       // 修复后重新检查
@@ -220,10 +217,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('执行失败：$e'),
-          backgroundColor: Theme.of(context).colorScheme.errorContainer,
-        ),
+        SnackBar(content: Text('执行失败：$e'), backgroundColor: context.c.live),
       );
     }
   }
@@ -494,11 +488,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
           minimumSize: Size.zero,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          side: BorderSide(
-            color: isSafe
-                ? c.accent.withValues(alpha: 0.4)
-                : c.live.withValues(alpha: 0.4),
-          ),
+          side: BorderSide(color: isSafe ? c.accent : c.live),
         ),
       ),
     );

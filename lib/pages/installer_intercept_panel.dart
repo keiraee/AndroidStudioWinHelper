@@ -216,6 +216,7 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
   }
 
   Widget _buildPostInstallChecklist(ThemeData theme, ColorScheme colorScheme) {
+    final c = context.c;
     final userHome = _status.androidUserHome?.trim() ?? '';
 
     return Container(
@@ -223,9 +224,9 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
       height: _panelHeight,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colorScheme.outlineVariant),
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(MimoMetrics.radius),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,17 +271,18 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
     required bool? ok,
     String? detail,
   }) {
+    final c = context.c;
     final IconData icon;
     final Color color;
     if (ok == true) {
       icon = Icons.check_circle_outline;
-      color = colorScheme.primary;
+      color = c.green;
     } else if (ok == false) {
       icon = Icons.error_outline;
-      color = colorScheme.error;
+      color = c.live;
     } else {
       icon = Icons.hourglass_empty;
-      color = colorScheme.outline;
+      color = c.ink3;
     }
 
     return Padding(
@@ -298,10 +300,7 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
                 if (detail != null && detail.isNotEmpty)
                   _ellipsisText(
                     text: detail,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: 'Consolas',
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(color: c.ink3),
                   ),
               ],
             ),
@@ -372,8 +371,7 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
                 child: _ellipsisText(
                   text: _status.detail ?? '',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    fontFamily: 'Consolas',
+                    color: context.c.ink3,
                   ),
                   maxLines: 2,
                 ),
@@ -394,7 +392,7 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
                   child: _ellipsisText(
                     text: hint,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                      color: context.c.ink3,
                     ),
                     maxLines: 2,
                   ),
