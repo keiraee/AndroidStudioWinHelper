@@ -55,3 +55,4 @@ installer/AndroidStudioWinHelper_*_Setup.exe
 
 # 安装包只作本地发版产物，不进仓库
 installer/AndroidStudioWinHelper_*_Setup.exe
+.fontwork/

@@ -17,8 +17,22 @@ import 'package:androidstudiowinhelper/pages/hyperv_tab.dart';
 import 'package:androidstudiowinhelper/pages/install_tab.dart';
 import 'package:androidstudiowinhelper/pages/sdk_setup_tab.dart';
 import 'package:androidstudiowinhelper/pages/storage_tab.dart';
+import 'package:androidstudiowinhelper/ui/mimo_theme.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 enum _PageTab { install, storage, download, envConfig, hyperV, sdkSetup, diagnostics }
+
+/// 顶栏 tab 定义（顺序即导航顺序）
+const _navTabs = <(_PageTab, String)>[
+  (_PageTab.install, '安装检测'),
+  (_PageTab.storage, '磁盘占用'),
+  (_PageTab.download, '版本下载'),
+  (_PageTab.envConfig, '环境配置'),
+  (_PageTab.hyperV, '模拟器环境'),
+  (_PageTab.sdkSetup, 'SDK 安装'),
+  (_PageTab.diagnostics, '环境诊断'),
+];
 
 class DetectPage extends StatefulWidget {
   const DetectPage({super.key});
@@ -115,207 +129,63 @@ class _DetectPageState extends State<DetectPage> {
       _diagStatuses.values.where((s) => s == DiagnosticStatus.warning).length;
   bool get _hasDiagIssues => _diagErrorCount > 0 || _diagWarningCount > 0;
 
+  MimoTone get _diagTone {
+    if (!_diagQuickDone) return MimoTone.muted;
+    if (_diagErrorCount > 0) return MimoTone.danger;
+    if (_diagWarningCount > 0) return MimoTone.warn;
+    return MimoTone.ok;
+  }
+
+  String get _diagLabel {
+    if (!_diagQuickDone) return '检查中';
+    if (_hasDiagIssues) return '${_diagErrorCount + _diagWarningCount} 个问题';
+    return '全部正常';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('androidstudiowinhelper'),
-        centerTitle: false,
-        actions: [
-          // 诊断问题横幅
-          if (_hasDiagIssues && _activeTab != _PageTab.diagnostics)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Center(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => _selectTab(_PageTab.diagnostics),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _diagErrorCount > 0
-                          ? Theme.of(context)
-                              .colorScheme
-                              .errorContainer
-                              .withValues(alpha: 0.7)
-                          : Theme.of(context)
-                              .colorScheme
-                              .tertiaryContainer
-                              .withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _diagErrorCount > 0
-                              ? Icons.error_outline
-                              : Icons.warning_amber_rounded,
-                          size: 16,
-                          color: _diagErrorCount > 0
-                              ? Theme.of(context).colorScheme.error
-                              : Theme.of(context).colorScheme.tertiary,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '发现 ${_diagErrorCount + _diagWarningCount} 个问题',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelMedium
-                              ?.copyWith(
-                                color: _diagErrorCount > 0
-                                    ? Theme.of(context)
-                                        .colorScheme
-                                        .onErrorContainer
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onTertiaryContainer,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.chevron_right,
-                          size: 16,
-                          color: _diagErrorCount > 0
-                              ? Theme.of(context)
-                                  .colorScheme
-                                  .onErrorContainer
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onTertiaryContainer,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: Row(
+      backgroundColor: c.bg,
+      body: Column(
         children: [
-          SizedBox(
-            width: 280,
-            child: ColoredBox(
-              color: colorScheme.surfaceContainerLow,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+          _MimoNavBar(
+            active: _activeTab,
+            diagTone: _diagTone,
+            diagLabel: _diagLabel,
+            onSelect: _selectTab,
+            onDiagTap: () => _selectTab(_PageTab.diagnostics),
+          ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: MimoMetrics.maxContentWidth,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Text(
-                      '环境助手',
-                      style: Theme.of(context).textTheme.titleLarge,
+                    _keptPage(
+                      _PageTab.install,
+                      InstallTab(onNavigateTab: _navigateToTab),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '检测 Android Studio 安装，并分析配置、缓存、日志与 SDK 的磁盘占用。',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            height: 1.5,
-                          ),
+                    _keptPage(
+                      _PageTab.storage,
+                      StorageTab(onNavigateTab: _navigateToTab),
                     ),
-                    const SizedBox(height: 24),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          children: [
-                            _TabTile(
-                              icon: Icons.desktop_windows_outlined,
-                              title: '安装检测',
-                              subtitle: '查找 Android Studio 安装位置与版本',
-                              selected: _activeTab == _PageTab.install,
-                              onTap: () => _selectTab(_PageTab.install),
-                            ),
-                            const SizedBox(height: 12),
-                            _TabTile(
-                              icon: Icons.pie_chart_outline,
-                              title: '磁盘占用体检',
-                              subtitle: '统计配置、缓存、日志、SDK 目录大小',
-                              selected: _activeTab == _PageTab.storage,
-                              onTap: () => _selectTab(_PageTab.storage),
-                            ),
-                            const SizedBox(height: 12),
-                            _TabTile(
-                              icon: Icons.download_outlined,
-                              title: '版本下载',
-                              subtitle: '获取 Android Studio 最新版本安装包',
-                              selected: _activeTab == _PageTab.download,
-                              onTap: () => _selectTab(_PageTab.download),
-                            ),
-                            const SizedBox(height: 12),
-                            _TabTile(
-                              icon: Icons.tune_outlined,
-                              title: '环境配置',
-                              subtitle: '检测并配置 ANDROID_HOME、ANDROID_USER_HOME 等环境变量，可迁移已有数据',
-                              selected: _activeTab == _PageTab.envConfig,
-                              onTap: () => _selectTab(_PageTab.envConfig),
-                            ),
-                            const SizedBox(height: 12),
-                            _TabTile(
-                              icon: Icons.desktop_windows_outlined,
-                              title: '模拟器运行环境',
-                              subtitle: 'Hyper-V/WHPX 管理 · 硬件/虚拟化/软件环境全面诊断',
-                              selected: _activeTab == _PageTab.hyperV,
-                              onTap: () => _selectTab(_PageTab.hyperV),
-                            ),
-                            const SizedBox(height: 12),
-                            _TabTile(
-                              icon: Icons.build_outlined,
-                              title: 'SDK 一键安装',
-                              subtitle: '自动配置 Android SDK 核心组件（无需安装 Android Studio）',
-                              selected: _activeTab == _PageTab.sdkSetup,
-                              onTap: () => _selectTab(_PageTab.sdkSetup),
-                            ),
-                            const SizedBox(height: 12),
-                            _TabTile(
-                              icon: Icons.health_and_safety_outlined,
-                              title: '环境诊断',
-                              subtitle: _diagQuickDone
-                                  ? (_hasDiagIssues
-                                      ? '发现 ${_diagErrorCount + _diagWarningCount} 个问题'
-                                      : '全部正常')
-                                  : '正在检查…',
-                              selected: _activeTab == _PageTab.diagnostics,
-                              badge: _hasDiagIssues
-                                  ? _diagErrorCount + _diagWarningCount
-                                  : null,
-                              onTap: () => _selectTab(_PageTab.diagnostics),
-                            ),
-                          ],
-                        ),
-                      ),
+                    _keptPage(_PageTab.download, const DownloadTab()),
+                    _keptPage(_PageTab.envConfig, const EnvConfigTab()),
+                    _keptPage(_PageTab.hyperV, const HyperVTab()),
+                    _keptPage(_PageTab.sdkSetup, const SdkSetupTab()),
+                    _keptPage(
+                      _PageTab.diagnostics,
+                      DiagnosticsTab(onNavigateTab: _navigateToTab),
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _keptPage(
-                  _PageTab.install,
-                  InstallTab(onNavigateTab: _navigateToTab),
-                ),
-                _keptPage(
-                  _PageTab.storage,
-                  StorageTab(onNavigateTab: _navigateToTab),
-                ),
-                _keptPage(_PageTab.download, const DownloadTab()),
-                _keptPage(_PageTab.envConfig, const EnvConfigTab()),
-                _keptPage(_PageTab.hyperV, const HyperVTab()),
-                _keptPage(_PageTab.sdkSetup, const SdkSetupTab()),
-                _keptPage(
-                  _PageTab.diagnostics,
-                  DiagnosticsTab(onNavigateTab: _navigateToTab),
-                ),
-              ],
             ),
           ),
         ],
@@ -335,82 +205,201 @@ class _DetectPageState extends State<DetectPage> {
   }
 }
 
-class _TabTile extends StatelessWidget {
-  const _TabTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-    this.badge,
+/// 48px 吸顶导航：品牌点 + 平铺 tab（选中项 2px ink 下划线）+ 右侧遥测格 + ◐
+class _MimoNavBar extends StatelessWidget {
+  const _MimoNavBar({
+    required this.active,
+    required this.diagTone,
+    required this.diagLabel,
+    required this.onSelect,
+    required this.onDiagTap,
   });
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-  final int? badge;
+  final _PageTab active;
+  final MimoTone diagTone;
+  final String diagLabel;
+  final ValueChanged<_PageTab> onSelect;
+  final VoidCallback onDiagTap;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
 
-    return Material(
-      color: selected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.55)
-          : colorScheme.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected
-                  ? colorScheme.primary
-                  : colorScheme.outlineVariant,
-            ),
-          ),
-          child: Row(
+    return Container(
+      height: MimoMetrics.navHeight,
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 1020;
+          return Row(
             children: [
-              Icon(icon, color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant),
-              const SizedBox(width: 12),
+              const SizedBox(width: MimoMetrics.gutter - 4),
+              const MimoDot(tone: MimoTone.blue, size: 8),
+              const SizedBox(width: 8),
+              Text(
+                'AndroidStudioWinHelper',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(width: 14),
+              VerticalDivider(width: 1, thickness: 1, color: c.border),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final (tab, label) in _navTabs)
+                        _NavTab(
+                          label: label,
+                          selected: tab == active,
+                          tone: tab == _PageTab.diagnostics ? diagTone : null,
+                          onTap: () => onSelect(tab),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-              if (badge != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colorScheme.error,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '$badge',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onError,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
+              if (wide) ...[
+                _TelemetryCell(
+                  label: '环境诊断',
+                  value: diagLabel,
+                  tone: diagTone,
+                  onTap: onDiagTap,
                 ),
-              if (selected)
-                Icon(Icons.chevron_right, color: colorScheme.primary),
+                VerticalDivider(width: 1, thickness: 1, color: c.border),
+                const _ThemeToggle(),
+              ] else
+                const _ThemeToggle(),
+              const SizedBox(width: MimoMetrics.gutter - 8),
             ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _NavTab extends StatelessWidget {
+  const _NavTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.tone,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final MimoTone? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? c.ink : Colors.transparent,
+              width: 2,
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            if (tone != null) ...[
+              MimoDot(tone: tone!, size: 6),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: MimoFont.latin,
+                fontFamilyFallback: MimoFont.fallback,
+                fontSize: 12.5,
+                color: selected ? c.ink : c.ink2,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 遥测格：9.5px 灰标签 + 12px 粗值
+class _TelemetryCell extends StatelessWidget {
+  const _TelemetryCell({
+    required this.label,
+    required this.value,
+    required this.tone,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final MimoTone tone;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cell = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MimoMicroLabel(label),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: MimoFont.latin,
+              fontFamilyFallback: MimoFont.fallback,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: context.mimo.tone(tone),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return onTap == null ? cell : InkWell(onTap: onTap, child: cell);
+  }
+}
+
+class _ThemeToggle extends StatelessWidget {
+  const _ThemeToggle();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+
+    return Tooltip(
+      message: ThemeController.instance.isDark ? '切换到浅色' : '切换到深色',
+      child: InkWell(
+        onTap: ThemeController.instance.toggle,
+        borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: Center(
+            child: Text(
+              '◐',
+              style: TextStyle(
+                fontSize: 15,
+                height: 1,
+                color: c.ink2,
+                fontFamilyFallback: const ['Segoe UI Symbol', 'Segoe UI'],
+              ),
+            ),
           ),
         ),
       ),

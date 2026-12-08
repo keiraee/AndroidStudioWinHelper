@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:androidstudiowinhelper/core/models/scan_progress.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 // ── 导航辅助 ──
 
@@ -16,6 +18,8 @@ Future<void> openUrl(String url) async {
 }
 
 // ── 通用 UI 组件 ──
+//
+// 视觉规范见 lib/ui/mimo_tokens.dart：1px 细线分层、零阴影、数字等宽。
 
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
@@ -33,18 +37,16 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return Row(
       children: [
-        Icon(icon, size: 20),
+        Icon(icon, size: 16, color: c.ink2),
         const SizedBox(width: 8),
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        Text(title, style: Theme.of(context).textTheme.titleSmall),
         if (trailing != null) ...[
-          const SizedBox(width: 12),
-          Text(
-            trailing!,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: MimoMicroLabel(trailing!, color: c.ink3),
           ),
         ],
         const Spacer(),
@@ -75,15 +77,12 @@ class ActionButton extends StatelessWidget {
       icon: loading
           ? const ExcludeSemantics(
               child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 1.6),
               ),
             )
-          : Icon(icon, size: 18),
+          : Icon(icon, size: 16),
       label: Text(loading ? '进行中…' : label),
     );
   }
@@ -96,74 +95,59 @@ class ProgressPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final value = progress.percent / 100;
+    final c = context.c;
+    final done = progress.percent >= 100;
+    final value = (progress.percent / 100).clamp(0, 1).toDouble();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: colorScheme.primaryContainer.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: colorScheme.primary.withValues(alpha: 0.25),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: MimoStatusCard(
+        title: '扫描进度',
+        dot: done ? MimoTone.ok : MimoTone.blue,
+        status: Text(
+          done ? '已完成' : '进行中',
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: done ? c.green : c.accent,
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+        strip: null,
+        action: Text(
+          '${progress.percent}%',
+          style: TextStyle(
+            fontFamily: MimoFont.latin,
+            fontFamilyFallback: MimoFont.fallback,
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+            color: c.ink,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
+        footer: progress.path.isEmpty
+            ? null
+            : SelectableText(
+                progress.path,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 11.5,
+                  color: c.ink3,
+                ),
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Text(
-                  progress.percent >= 100 ? '已完成' : '扫描中',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const Spacer(),
-                Text(
-                  '${progress.percent}%',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.primary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
             ClipRRect(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(2),
               child: LinearProgressIndicator(
-                value: value.clamp(0, 1),
-                minHeight: 10,
-                backgroundColor: colorScheme.surface,
+                value: value,
+                minHeight: 4,
+                backgroundColor: c.surface3,
               ),
             ),
-            const SizedBox(height: 14),
-            Text(
-              progress.message,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            if (progress.path.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: SelectableText(
-                  progress.path,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontFamily: 'Consolas',
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
+            const SizedBox(height: 10),
+            Text(progress.message, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: c.ink2)),
           ],
         ),
       ),
@@ -191,7 +175,7 @@ class EmptyPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
     final showAction = actionLabel != null && onAction != null;
 
     return Center(
@@ -199,28 +183,28 @@ class EmptyPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            icon ??
-                (showAction ? Icons.download_outlined : Icons.travel_explore),
-            size: 56,
-            color: colorScheme.outline,
+            icon ?? (showAction ? Icons.download_outlined : Icons.travel_explore),
+            size: 34,
+            color: c.ink3,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           if (title != null) ...[
-            Text(title!, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
+            Text(title!, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
           ],
-          Text(
-            hint,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Text(
+              hint,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           if (showAction) ...[
-            const SizedBox(height: 20),
-            FilledButton.icon(
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
               onPressed: onAction,
-              icon: Icon(actionIcon ?? Icons.arrow_forward, size: 18),
+              icon: Icon(actionIcon ?? Icons.arrow_forward, size: 16),
               label: Text(actionLabel!),
             ),
           ],
@@ -237,19 +221,28 @@ class ErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.errorContainer,
-          borderRadius: BorderRadius.circular(12),
+          color: mimoTint(context, MimoTone.danger),
+          borderRadius: BorderRadius.circular(MimoMetrics.radius),
+          border: Border.all(color: c.border),
         ),
-        child: SelectableText(
-          message,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onErrorContainer,
-          ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline, size: 16, color: c.live),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SelectableText(
+                message,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: c.ink),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -263,50 +256,36 @@ class WarningPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: colorScheme.tertiaryContainer.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: colorScheme.tertiary.withValues(alpha: 0.3),
-          ),
+          color: mimoTint(context, MimoTone.warn),
+          borderRadius: BorderRadius.circular(MimoMetrics.radius),
+          border: Border.all(color: c.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  size: 18,
-                  color: colorScheme.tertiary,
-                ),
+                MimoDot(tone: MimoTone.warn),
                 const SizedBox(width: 8),
                 Text(
                   '部分数据源获取失败',
-                  style: TextStyle(
-                    color: colorScheme.onTertiaryContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ],
             ),
             const SizedBox(height: 8),
             for (final msg in messages)
               Padding(
-                padding: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
                   msg,
-                  style: TextStyle(
-                    color: colorScheme.onTertiaryContainer.withValues(
-                      alpha: 0.8,
-                    ),
-                    fontSize: 13,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: c.ink2),
                 ),
               ),
           ],
@@ -324,30 +303,28 @@ class CopyButton extends StatelessWidget {
   void _copy(BuildContext context) {
     Clipboard.setData(ClipboardData(text: value));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('已复制'),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
-        width: 120,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      const SnackBar(
+        content: Text('已复制'),
+        duration: Duration(seconds: 1),
+        width: 110,
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 28,
-      height: 28,
+    final c = context.c;
+    return Tooltip(
+      message: '复制',
+      excludeFromSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
         onTap: () => _copy(context),
-        child: Icon(
-          Icons.copy,
-          size: 16,
-          color: Theme.of(
-            context,
-          ).colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: Icon(Icons.copy, size: 13, color: c.ink3),
         ),
       ),
     );
@@ -363,33 +340,31 @@ class InfoChipRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (value.isEmpty) return const SizedBox.shrink();
+    final c = context.c;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 56,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
+            child: MimoMicroLabel(label),
           ),
           const SizedBox(width: 8),
           Flexible(
             child: SelectableText(
               value,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontFamily: 'Consolas',
-                height: 1.4,
+              style: TextStyle(
+                fontFamily: MimoFont.latin,
+                fontFamilyFallback: MimoFont.fallback,
+                fontSize: 11.5,
+                height: 1.5,
+                color: c.ink2,
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           CopyButton(value: value),
         ],
       ),
@@ -412,13 +387,15 @@ class InfoRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          MimoMicroLabel(label),
+          const SizedBox(height: 2),
+          SelectableText(
+            value,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: context.c.ink,
+                  fontSize: 12,
+                ),
           ),
-          SelectableText(value),
         ],
       ),
     );
@@ -436,15 +413,11 @@ class FolderButton extends StatelessWidget {
       message: '打开文件夹',
       excludeFromSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(2),
-          child: Icon(
-            Icons.folder_open,
-            size: 16,
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.6),
-          ),
+          child: Icon(Icons.folder_open, size: 14, color: context.c.ink3),
         ),
       ),
     );
@@ -458,39 +431,35 @@ class OpenFolderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final c = context.c;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: () => openInExplorer(path),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Row(
-            children: [
-              Icon(
-                Icons.folder_outlined,
-                size: 18,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  path,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    fontFamily: 'Consolas',
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+    return InkWell(
+      onTap: () => openInExplorer(path),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.grid)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.folder_outlined, size: 15, color: c.ink3),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                path,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 11.5,
+                  color: c.ink2,
                 ),
               ),
-              const SizedBox(width: 12),
-              Icon(Icons.open_in_new, size: 16, color: colorScheme.primary),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            Icon(Icons.open_in_new, size: 13, color: c.ink3),
+          ],
         ),
       ),
     );

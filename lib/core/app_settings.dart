@@ -5,11 +5,14 @@ import 'dart:io';
 ///
 /// 后续会做独立的「配置修改」页面；现在先集中写在这里，避免各功能页各存一份。
 class AppSettings {
-  AppSettings({this.downloadDirectory, Directory? configDir})
+  AppSettings({this.downloadDirectory, this.themeMode = 'light', Directory? configDir})
       : _configDir = configDir;
 
   final Directory? _configDir;
   String? downloadDirectory;
+
+  /// 'light' 或 'dark'
+  String themeMode;
 
   bool get hasDownloadDirectory {
     final path = downloadDirectory;
@@ -34,6 +37,7 @@ class AppSettings {
       final path = json['downloadDirectory'] as String?;
       return AppSettings(
         downloadDirectory: (path == null || path.trim().isEmpty) ? null : path,
+        themeMode: json['themeMode'] == 'dark' ? 'dark' : 'light',
         configDir: dir,
       );
     } catch (_) {
@@ -46,6 +50,11 @@ class AppSettings {
     save();
   }
 
+  void setThemeMode(String mode) {
+    themeMode = mode == 'dark' ? 'dark' : 'light';
+    save();
+  }
+
   void save() {
     try {
       final dir = _configDir ?? Directory(defaultConfigDirPath());
@@ -55,6 +64,7 @@ class AppSettings {
       settingsFileFor(dir).writeAsStringSync(
         const JsonEncoder.withIndent('  ').convert({
           'downloadDirectory': downloadDirectory,
+          'themeMode': themeMode,
         }),
       );
     } catch (_) {

@@ -64,7 +64,23 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  fonts:
+    # 拉丁/数字/代码：JetBrains Mono（OFL）
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-SemiBold.ttf
+          weight: 600
+    # 汉字：霞鹜文楷 Screen，已按 UI 文案裁剪（见 tool/subset_cjk_font.py，OFL）
+    - family: LXGW WenKai Screen
+      fonts:
+        - asset: assets/fonts/LXGWWenKaiScreen-Subset.ttf
+
   assets:
+    - assets/fonts/OFL-JetBrainsMono.txt
+    - assets/fonts/OFL-LXGWWenKai.txt
     - scripts/detect-android-studio.ps1
     - scripts/scan-data-dirs.ps1
     - scripts/config-env-paths.ps1
