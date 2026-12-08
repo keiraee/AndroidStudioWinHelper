@@ -15,9 +15,16 @@ class AdbPathCheck implements DiagnosticCheck {
   final EnvPathManager _envManager;
   AdbPathCheck({EnvPathManager? envManager}) : _envManager = envManager ?? EnvPathManager();
 
+  static String _readPathEnv() {
+    for (final entry in Platform.environment.entries) {
+      if (entry.key.toUpperCase() == 'PATH') return entry.value;
+    }
+    return '';
+  }
+
   @override
   Future<DiagnosticResult> quickCheck() async {
-    final path = Platform.environment['PATH'] ?? '';
+    final path = _readPathEnv();
     final hasPlatformTools = path.split(';').any((p) => p.toLowerCase().contains('platform-tools'));
     if (hasPlatformTools) return DiagnosticResult.ok(checkId: checkId, title: title, relatedTabId: relatedTabId);
     return DiagnosticResult.withIssues(checkId: checkId, title: title, issues: [
@@ -28,11 +35,11 @@ class AdbPathCheck implements DiagnosticCheck {
   @override
   Future<DiagnosticResult> fullScan() async {
     final issues = <DiagnosticIssue>[];
-    final path = Platform.environment['PATH'] ?? '';
+    final path = _readPathEnv();
     final hasPlatformTools = path.split(';').any((p) => p.toLowerCase().contains('platform-tools'));
     if (!hasPlatformTools) {
       final sdkDir = SdkSetupManager.detectSdkDir();
-      final platformToolsPath = '$sdkDir/platform-tools';
+      final platformToolsPath = '$sdkDir\\platform-tools';
       issues.add(DiagnosticIssue(
         message: 'platform-tools 不在系统 PATH 中',
         severity: IssueSeverity.warning,

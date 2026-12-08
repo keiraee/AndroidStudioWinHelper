@@ -60,9 +60,11 @@ class JdkCheck implements DiagnosticCheck {
       return DiagnosticResult.withIssues(checkId: checkId, title: title, issues: issues, relatedTabId: relatedTabId);
     }
     try {
-      final result = await Process.run('java', ['-version']);
+      final javaBin = File('$javaHome\\bin\\java.exe');
+      final exe = javaBin.existsSync() ? javaBin.path : 'java';
+      final result = await Process.run(exe, ['-version']);
       final output = (result.stderr as String).isNotEmpty ? result.stderr as String : result.stdout as String;
-      final versionMatch = RegExp(r'"(\d+)\.(\d+)').firstMatch(output);
+      final versionMatch = RegExp(r'"(\d+)(?:\.(\d+))?').firstMatch(output);
       if (versionMatch != null) {
         final major = int.tryParse(versionMatch.group(1) ?? '') ?? 0;
         if (major < 17) {

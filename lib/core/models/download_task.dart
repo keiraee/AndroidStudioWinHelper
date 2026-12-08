@@ -45,7 +45,7 @@ class DownloadTask {
   final int? totalRetryCount;
 
   double get percent =>
-      totalBytes > 0 ? downloadedBytes / totalBytes : 0.0;
+      totalBytes > 0 ? (downloadedBytes / totalBytes).clamp(0.0, 1.0) : 0.0;
 
   int get percentInt => (percent * 100).round();
 

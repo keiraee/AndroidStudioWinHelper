@@ -28,7 +28,7 @@ class AndroidStudioWinHelperApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: ThemeController.instance,
       builder: (context, mode, _) => MaterialApp(
-        title: 'androidstudiowinhelper',
+        title: 'AndroidStudioWinHelper',
         debugShowCheckedModeBanner: false,
         theme: MimoTheme.light(),
         darkTheme: MimoTheme.dark(),

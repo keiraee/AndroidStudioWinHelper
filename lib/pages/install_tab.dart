@@ -81,7 +81,7 @@ class _InstallTabState extends State<InstallTab> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      padding: const EdgeInsets.all(MimoMetrics.gutter),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -92,16 +92,14 @@ class _InstallTabState extends State<InstallTab> {
             action: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Tooltip(
-                  message: '全盘搜索 studio.exe，可能需要数分钟',
-                  excludeFromSemantics: true,
-                  child: FilterChip(
-                    label: const Text('深度扫描'),
-                    selected: _deepScan,
-                    onSelected: _loading
-                        ? null
-                        : (value) => setState(() => _deepScan = value),
-                  ),
+                MimoChip(
+                  label: '深度扫描',
+                  icon: Icons.manage_search,
+                  selected: _deepScan,
+                  tooltip: '全盘搜索 studio.exe，可能需要数分钟',
+                  onTap: _loading
+                      ? null
+                      : () => setState(() => _deepScan = !_deepScan),
                 ),
                 const SizedBox(width: 8),
                 ActionButton(
@@ -237,10 +235,11 @@ class _InstallCard extends StatelessWidget {
   bool get _androidHomeActive {
     if (install.sdkPath.isEmpty) return false;
     final sdk = _normalizeWindowsPath(install.sdkPath);
-    for (final key in const ['ANDROID_HOME', 'ANDROID_SDK_ROOT']) {
-      final value = Platform.environment[key];
-      if (value == null || value.trim().isEmpty) continue;
-      if (_normalizeWindowsPath(value) == sdk) return true;
+    for (final entry in Platform.environment.entries) {
+      final upper = entry.key.toUpperCase();
+      if (upper != 'ANDROID_HOME' && upper != 'ANDROID_SDK_ROOT') continue;
+      if (entry.value.trim().isEmpty) continue;
+      if (_normalizeWindowsPath(entry.value) == sdk) return true;
     }
     return false;
   }
@@ -257,14 +256,27 @@ class _InstallCard extends StatelessWidget {
       child: MimoPanel(
         title:
             '[$index] ${install.name.isEmpty ? 'Android Studio' : install.name}',
-        dot: isSelected ? MimoTone.blue : null,
-        action: _androidHomeActive
+        dot: isSelected ? MimoTone.blue : MimoTone.ok,
+        meta: isSelected && selectionReason != null
             ? MimoChip(
-                label: 'ANDROID_HOME',
-                icon: Icons.check_circle,
-                selected: true,
+                label: selectionReason!.label,
+                tone: MimoTone.blue,
               )
             : null,
+        action: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_androidHomeActive) ...[
+              const MimoChip(
+                label: 'ANDROID_HOME',
+                tone: MimoTone.ok,
+              ),
+              const SizedBox(width: 6),
+            ],
+            if (install.path.isNotEmpty)
+              FolderButton(onTap: () => openInExplorer(install.path)),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

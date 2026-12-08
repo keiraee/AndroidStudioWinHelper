@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:androidstudiowinhelper/core/log_manager.dart';
 import 'package:androidstudiowinhelper/core/models/scan_progress.dart';
 import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
 import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
@@ -10,11 +11,57 @@ import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 // ── 导航辅助 ──
 
 Future<void> openInExplorer(String path) async {
-  await Process.start('explorer', [path]);
+  try {
+    await Process.start(
+      'explorer',
+      [path],
+      mode: ProcessStartMode.detached,
+    );
+  } catch (e) {
+    LogManager.instance.write('UI', '打开文件夹失败 ($path): $e');
+  }
 }
 
 Future<void> openUrl(String url) async {
-  await Process.start('cmd', ['/c', 'start', '', url]);
+  try {
+    await Process.start(
+      'rundll32',
+      ['url.dll,FileProtocolHandler', url],
+      mode: ProcessStartMode.detached,
+    );
+  } catch (e) {
+    LogManager.instance.write('UI', '打开链接失败 ($url): $e');
+  }
+}
+
+/// 统一提示条：自定义状态色时强制白字，避免暗色主题下黑字落蓝/红底。
+void showMimoSnackBar(
+  BuildContext context,
+  String message, {
+  MimoTone? tone,
+  Duration duration = const Duration(seconds: 3),
+}) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.clearSnackBars();
+  if (tone == null) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(message), duration: duration),
+    );
+    return;
+  }
+  final bg = context.mimo.tone(tone);
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(
+        message,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: Colors.white,
+        ),
+      ),
+      backgroundColor: bg,
+      duration: duration,
+    ),
+  );
 }
 
 // ── 通用 UI 组件 ──
@@ -40,14 +87,34 @@ class SectionHeader extends StatelessWidget {
     final c = context.c;
     return Row(
       children: [
-        Icon(icon, size: 16, color: c.ink2),
-        const SizedBox(width: 8),
-        Text(title, style: Theme.of(context).textTheme.titleSmall),
-        if (trailing != null) ...[
-          const SizedBox(width: 10),
-          Flexible(child: MimoMicroLabel(trailing!, color: c.ink3)),
-        ],
-        const Spacer(),
+        Expanded(
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: c.ink2),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 10),
+                Flexible(
+                  child: MimoMicroLabel(
+                    trailing!,
+                    color: c.ink3,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
         action,
       ],
     );
@@ -70,14 +137,18 @@ class ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spinnerColor = onPressed == null ? context.c.ink3 : Colors.white;
     return FilledButton.icon(
       onPressed: onPressed,
       icon: loading
-          ? const ExcludeSemantics(
+          ? ExcludeSemantics(
               child: SizedBox(
                 width: 14,
                 height: 14,
-                child: CircularProgressIndicator(strokeWidth: 1.6),
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.8,
+                  color: spinnerColor,
+                ),
               ),
             )
           : Icon(icon, size: 16),
@@ -310,14 +381,14 @@ class CopyButton extends StatelessWidget {
 
   void _copy(BuildContext context) {
     Clipboard.setData(ClipboardData(text: value));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('已复制'),
-        duration: Duration(seconds: 1),
-        width: 110,
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('已复制'),
+          duration: Duration(seconds: 1),
+        ),
+      );
   }
 
   @override
@@ -355,7 +426,7 @@ class InfoChipRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 56, child: MimoMicroLabel(label)),
+          SizedBox(width: 68, child: MimoMicroLabel(label)),
           const SizedBox(width: 8),
           Flexible(
             child: SelectableText(

@@ -56,6 +56,7 @@ class _DetectPageState extends State<DetectPage> {
   // 启动快速诊断
   Map<String, DiagnosticStatus> _diagStatuses = {};
   bool _diagQuickDone = false;
+  bool _hasCachedDiag = false;
 
   @override
   void initState() {
@@ -63,11 +64,23 @@ class _DetectPageState extends State<DetectPage> {
     _runStartupDiagnostics();
   }
 
+  void _onDiagStatusesUpdated(Map<String, DiagnosticStatus> statuses) {
+    if (!mounted) return;
+    setState(() {
+      _diagStatuses = Map<String, DiagnosticStatus>.from(statuses);
+      _diagQuickDone = true;
+      _hasCachedDiag = true;
+    });
+  }
+
   Future<void> _runStartupDiagnostics() async {
     // 先加载缓存
     final cached = ScanCache.loadDiagnosticsStatus();
     if (cached != null && cached.isNotEmpty) {
-      setState(() => _diagStatuses = cached);
+      setState(() {
+        _diagStatuses = cached;
+        _hasCachedDiag = true;
+      });
     }
 
     // 后台执行快速检查
@@ -93,9 +106,12 @@ class _DetectPageState extends State<DetectPage> {
       setState(() {
         _diagStatuses = map;
         _diagQuickDone = true;
+        _hasCachedDiag = true;
       });
     } catch (_) {
-      // 快速诊断失败不阻塞主流程
+      // 快速诊断失败不阻塞主流程，但结束“检查中”状态
+      if (!mounted) return;
+      setState(() => _diagQuickDone = true);
     }
   }
 
@@ -140,15 +156,16 @@ class _DetectPageState extends State<DetectPage> {
   bool get _hasDiagIssues => _diagErrorCount > 0 || _diagWarningCount > 0;
 
   MimoTone get _diagTone {
-    if (!_diagQuickDone) return MimoTone.muted;
+    if (!_diagQuickDone && !_hasCachedDiag) return MimoTone.muted;
     if (_diagErrorCount > 0) return MimoTone.danger;
     if (_diagWarningCount > 0) return MimoTone.warn;
-    return MimoTone.ok;
+    return _diagStatuses.isEmpty ? MimoTone.muted : MimoTone.ok;
   }
 
   String get _diagLabel {
-    if (!_diagQuickDone) return '检查中';
+    if (!_diagQuickDone && !_hasCachedDiag) return '检查中';
     if (_hasDiagIssues) return '${_diagErrorCount + _diagWarningCount} 个问题';
+    if (_diagStatuses.isEmpty) return '未检测';
     return '全部正常';
   }
 
@@ -191,7 +208,10 @@ class _DetectPageState extends State<DetectPage> {
                     _keptPage(_PageTab.sdkSetup, const SdkSetupTab()),
                     _keptPage(
                       _PageTab.diagnostics,
-                      DiagnosticsTab(onNavigateTab: _navigateToTab),
+                      DiagnosticsTab(
+                        onNavigateTab: _navigateToTab,
+                        onStatusesUpdated: _onDiagStatusesUpdated,
+                      ),
                     ),
                   ],
                 ),
@@ -269,6 +289,7 @@ class _MimoNavBar extends StatelessWidget {
                 ),
               ),
               if (wide) ...[
+                VerticalDivider(width: 1, thickness: 1, color: c.border),
                 _TelemetryCell(
                   label: '环境诊断',
                   value: diagLabel,
@@ -276,9 +297,12 @@ class _MimoNavBar extends StatelessWidget {
                   onTap: onDiagTap,
                 ),
                 VerticalDivider(width: 1, thickness: 1, color: c.border),
+                const SizedBox(width: 8),
                 const _ThemeToggle(),
-              ] else
+              ] else ...[
+                const SizedBox(width: 8),
                 const _ThemeToggle(),
+              ],
               const SizedBox(width: MimoMetrics.gutter - 8),
             ],
           );
@@ -308,6 +332,8 @@ class _NavTab extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
+        height: MimoMetrics.navHeight - 1,
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           border: Border(
@@ -318,6 +344,7 @@ class _NavTab extends StatelessWidget {
           ),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             if (tone != null) ...[
               MimoDot(tone: tone!, size: 6),

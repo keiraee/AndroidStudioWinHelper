@@ -92,20 +92,28 @@ class MimoTheme {
           side: BorderSide(color: c.border),
         ),
       ),
-      // ── 按钮：小圆角、无阴影、紧凑内边距 ──
+      // ── 按钮：小圆角、无阴影、紧凑内边距（含完整禁用态） ──
       filledButtonTheme: FilledButtonThemeData(style: _buttonStyle(c)),
       elevatedButtonTheme: ElevatedButtonThemeData(style: _buttonStyle(c)),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: _buttonStyle(c).copyWith(
           backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-          foregroundColor: WidgetStatePropertyAll(c.ink),
-          side: WidgetStatePropertyAll(BorderSide(color: c.border)),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled) ? c.ink3 : c.ink,
+          ),
+          side: WidgetStateProperty.resolveWith(
+            (s) => BorderSide(
+              color: s.contains(WidgetState.disabled) ? c.grid : c.border,
+            ),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: _buttonStyle(c).copyWith(
           backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-          foregroundColor: WidgetStatePropertyAll(c.ink2),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled) ? c.ink3 : c.ink2,
+          ),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           ),
@@ -115,7 +123,9 @@ class MimoTheme {
         style: ButtonStyle(
           visualDensity: VisualDensity.compact,
           iconSize: const WidgetStatePropertyAll(18),
-          foregroundColor: WidgetStatePropertyAll(c.ink2),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled) ? c.ink3 : c.ink2,
+          ),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
@@ -139,7 +149,7 @@ class MimoTheme {
         focusedBorder: border(c.accent),
         errorBorder: border(c.live),
         focusedErrorBorder: border(c.live),
-        disabledBorder: border(c.border),
+        disabledBorder: border(c.grid),
       ),
       checkboxTheme: CheckboxThemeData(
         visualDensity: VisualDensity.compact,
@@ -252,8 +262,12 @@ class MimoTheme {
 
   static ButtonStyle _buttonStyle(MimoColors c) => ButtonStyle(
     elevation: const WidgetStatePropertyAll(0),
-    backgroundColor: WidgetStatePropertyAll(c.accent),
-    foregroundColor: WidgetStatePropertyAll(Colors.white),
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (s) => s.contains(WidgetState.disabled) ? c.surface3 : c.accent,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (s) => s.contains(WidgetState.disabled) ? c.ink3 : Colors.white,
+    ),
     visualDensity: VisualDensity.compact,
     padding: const WidgetStatePropertyAll(
       EdgeInsets.symmetric(horizontal: 14, vertical: 10),

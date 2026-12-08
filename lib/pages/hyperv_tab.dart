@@ -31,6 +31,7 @@ class _HyperVTabState extends State<HyperVTab> {
   ScanProgress? _hypervProgress;
   ScanProgress? _hypervToggleProgress;
   String? _error;
+  String? _emuCheckError;
 
   @override
   void initState() {
@@ -53,11 +54,13 @@ class _HyperVTabState extends State<HyperVTab> {
           setState(() => _hypervProgress = progress);
         },
       );
+      if (!mounted) return;
       setState(() {
         _hypervResult = result;
         _hypervProgress = const ScanProgress(percent: 100, message: '检测完成');
       });
     } catch (error) {
+      if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _hypervLoading = false);
@@ -67,14 +70,16 @@ class _HyperVTabState extends State<HyperVTab> {
   Future<void> _runEmulatorCheck() async {
     setState(() {
       _emuCheckLoading = true;
-      _error = null;
+      _emuCheckError = null;
     });
 
     try {
       final result = await _emuCheckManager.runChecks();
       if (!mounted) return;
       setState(() => _emuCheckResult = result);
-    } catch (_) {
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _emuCheckError = '模拟器兼容性检测失败：$error');
     } finally {
       if (mounted) setState(() => _emuCheckLoading = false);
     }
@@ -112,6 +117,7 @@ class _HyperVTabState extends State<HyperVTab> {
         _showToggleResult(result);
       }
     } catch (error) {
+      if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
       if (mounted) {
@@ -126,6 +132,7 @@ class _HyperVTabState extends State<HyperVTab> {
   Future<void> _toggleWHPX(bool enable) async {
     setState(() {
       _whpxToggling = true;
+      _hypervToggleProgress = const ScanProgress(percent: 5, message: '准备中...');
       _error = null;
     });
 
@@ -171,6 +178,7 @@ class _HyperVTabState extends State<HyperVTab> {
         _showToggleResult(lastResult);
       }
     } catch (error) {
+      if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
       if (mounted) {
@@ -249,11 +257,13 @@ class _HyperVTabState extends State<HyperVTab> {
             ),
           ),
           const SizedBox(height: 16),
-          if (_hypervToggling && _hypervToggleProgress != null)
+          if ((_hypervToggling || _whpxToggling) &&
+              _hypervToggleProgress != null)
             ProgressPanel(progress: _hypervToggleProgress!),
           if (_hypervLoading && _hypervProgress != null)
             ProgressPanel(progress: _hypervProgress!),
           if (_error != null) ErrorPanel(message: _error!),
+          if (_emuCheckError != null) ErrorPanel(message: _emuCheckError!),
           Expanded(child: _buildResult()),
         ],
       ),
@@ -426,32 +436,6 @@ class _HyperVTabState extends State<HyperVTab> {
     if (_emuCheckResult == null) return null;
 
     final merged = <EmulatorCheck>[];
-    final hypervFeatureNames = <String>{};
-
-    if (_hypervResult != null) {
-      for (final f in _hypervResult!.features) {
-        hypervFeatureNames.add(f.name);
-        final (status, detail) = switch (f.state) {
-          'Enabled' => ('ok', '已启用'),
-          'EnablePending' => ('warning', '待重启生效'),
-          _ => ('warning', '未启用'),
-        };
-        final suggestion =
-            f.name == 'HypervisorPlatform' && f.state != 'Enabled'
-            ? 'WHPX 让第三方模拟器通过标准 API 使用 Hyper-V 虚拟化能力，启用后模拟器可与 Hyper-V 共存'
-            : '';
-        merged.add(
-          EmulatorCheck(
-            name: f.name,
-            category: '虚拟化配置',
-            label: f.label,
-            status: status,
-            detail: detail,
-            suggestion: suggestion,
-          ),
-        );
-      }
-    }
 
     for (final check in _emuCheckResult!.checks) {
       if (check.name == 'virtual_machine_platform' ||
@@ -524,11 +508,14 @@ class _HyperVTabState extends State<HyperVTab> {
           if (hypervEnabled)
             OutlinedButton.icon(
               onPressed: isToggling ? null : () => _toggleHyperV(false),
-              icon: isToggling
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+              icon: _hypervToggling
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.8,
+                        color: c.ink3,
+                      ),
                     )
                   : const Icon(Icons.stop_circle_outlined, size: 18),
               label: const Text('关闭 Hyper-V'),
@@ -536,13 +523,13 @@ class _HyperVTabState extends State<HyperVTab> {
           else
             FilledButton.icon(
               onPressed: isToggling ? null : () => _toggleHyperV(true),
-              icon: isToggling
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
+              icon: _hypervToggling
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
                       child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+                        strokeWidth: 1.8,
+                        color: c.ink3,
                       ),
                     )
                   : const Icon(Icons.play_circle_outlined, size: 18),
@@ -582,11 +569,14 @@ class _HyperVTabState extends State<HyperVTab> {
           if (whpxEnabled)
             OutlinedButton.icon(
               onPressed: isToggling ? null : () => _toggleWHPX(false),
-              icon: isToggling
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+              icon: _whpxToggling
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.8,
+                        color: c.ink3,
+                      ),
                     )
                   : const Icon(Icons.stop_circle_outlined, size: 18),
               label: const Text('关闭 WHPX'),
@@ -594,13 +584,13 @@ class _HyperVTabState extends State<HyperVTab> {
           else
             FilledButton.icon(
               onPressed: isToggling ? null : () => _toggleWHPX(true),
-              icon: isToggling
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
+              icon: _whpxToggling
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
                       child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+                        strokeWidth: 1.8,
+                        color: c.ink3,
                       ),
                     )
                   : const Icon(Icons.play_circle_outlined, size: 18),
@@ -685,19 +675,23 @@ class _EmulatorCheckTileState extends State<_EmulatorCheckTile> {
       _ => MimoTone.muted,
     };
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: GestureDetector(
-        onTap: hasSuggestion
-            ? () => setState(() => _expanded = !_expanded)
-            : null,
+    return InkWell(
+      borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+      onTap: hasSuggestion
+          ? () => setState(() => _expanded = !_expanded)
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MimoDot(tone: tone, size: 7),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: MimoDot(tone: tone, size: 7),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(

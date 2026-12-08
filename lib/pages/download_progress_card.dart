@@ -14,12 +14,14 @@ class DownloadProgressCard extends StatelessWidget {
     required this.onAction,
     this.hasUrl = true,
     this.showCopyLink = false,
+    this.checking = false,
   });
 
   final DownloadTask? task;
   final void Function(DownloadAction action) onAction;
   final bool hasUrl;
   final bool showCopyLink;
+  final bool checking;
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +48,18 @@ class DownloadProgressCard extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         FilledButton.icon(
-          onPressed: () => onAction(DownloadAction.start),
-          icon: const Icon(Icons.download, size: 18),
-          label: const Text('下载安装包'),
+          onPressed: checking ? null : () => onAction(DownloadAction.start),
+          icon: checking
+              ? SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.8,
+                    color: context.c.ink3,
+                  ),
+                )
+              : const Icon(Icons.download, size: 18),
+          label: Text(checking ? '校验链接…' : '下载安装包'),
         ),
         if (showCopyLink)
           OutlinedButton.icon(
@@ -100,25 +111,25 @@ class DownloadProgressCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Flexible(
-              child: Text(
-                '${t.percentInt}%  ${FormatUtils.bytes(t.downloadedBytes)} / ${FormatUtils.bytes(t.totalBytes)}',
-                style: TextStyle(
-                  fontFamily: MimoFont.latin,
-                  fontFamilyFallback: MimoFont.fallback,
-                  fontSize: 12,
-                  height: 1.3,
-                  color: c.ink2,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+            Text(
+              '${t.percentInt}%  ${FormatUtils.bytes(t.downloadedBytes)} / ${FormatUtils.bytes(t.totalBytes)}',
+              style: TextStyle(
+                fontFamily: MimoFont.latin,
+                fontFamilyFallback: MimoFont.fallback,
+                fontSize: 12,
+                height: 1.3,
+                color: c.ink2,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            const SizedBox(width: 8),
             if (t.speedBytesPerSec > 0)
               Text(
-                '${FormatUtils.speed(t.speedBytesPerSec)}  ',
+                FormatUtils.speed(t.speedBytesPerSec),
                 style: TextStyle(
                   fontFamily: MimoFont.latin,
                   fontFamilyFallback: MimoFont.fallback,
@@ -131,7 +142,13 @@ class DownloadProgressCard extends StatelessWidget {
             if (t.eta != null)
               Text(
                 '剩余 ${FormatUtils.duration(t.eta!)}',
-                style: TextStyle(fontSize: 12, height: 1.3, color: c.ink3),
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 12,
+                  height: 1.3,
+                  color: c.ink3,
+                ),
               ),
           ],
         ),
@@ -284,7 +301,13 @@ class DownloadProgressCard extends StatelessWidget {
             Expanded(
               child: Text(
                 '下载失败: ${t.errorMessage}',
-                style: TextStyle(fontSize: 12, height: 1.3, color: c.live),
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 12,
+                  height: 1.3,
+                  color: c.live,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -315,7 +338,13 @@ class DownloadProgressCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '自动重试已尝试 $retries 次',
-                  style: TextStyle(fontSize: 11, height: 1.3, color: c.amber),
+                  style: TextStyle(
+                    fontFamily: MimoFont.latin,
+                    fontFamilyFallback: MimoFont.fallback,
+                    fontSize: 11,
+                    height: 1.3,
+                    color: c.amber,
+                  ),
                 ),
               ),
             ],

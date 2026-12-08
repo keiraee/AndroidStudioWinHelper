@@ -6,7 +6,6 @@ import 'package:androidstudiowinhelper/core/install_env_defaults.dart';
 import 'package:androidstudiowinhelper/core/install_session.dart';
 import 'package:androidstudiowinhelper/core/installer_intercept_worker.dart';
 import 'package:androidstudiowinhelper/core/installer_settings_tmp.dart';
-import 'package:androidstudiowinhelper/core/installer_ui_path.dart';
 import 'package:androidstudiowinhelper/core/log_manager.dart';
 import 'package:androidstudiowinhelper/core/nsis_direct_extractor.dart';
 import 'package:androidstudiowinhelper/core/studio_launcher.dart';
@@ -128,8 +127,6 @@ class InstallerPathInterceptor {
   });
 
   static const _logTag = 'InstallerIntercept';
-  static const _pollInterval = Duration(milliseconds: 400);
-  static const _installDirGrace = Duration(seconds: 60);
   static const _studioLaunchWait = Duration(seconds: 10);
 
   static InstallerPathInterceptor? _active;
@@ -149,14 +146,10 @@ class InstallerPathInterceptor {
 
   bool _stopped = false;
   bool _extractStarted = false;
-  bool _installDirMissReported = false;
-  bool _installDirAlignedReported = false;
   bool _sdkTmpAlignedReported = false;
-  bool _uiInstallDirVerified = false;
-  String _visibleInstallPath = '';
+  final bool _uiInstallDirVerified = false;
+  final String _visibleInstallPath = '';
   InstallerInterceptWorker? _uiWorker;
-  DateTime? _startedAt;
-  DateTime _lastCorrectLogAt = DateTime.fromMillisecondsSinceEpoch(0);
   InstallerInterceptStatus? _lastStatus;
   NsisExtractProgress? _lastExtractProgress;
 
@@ -342,34 +335,11 @@ class InstallerPathInterceptor {
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
-  void _refreshLayerStatus({InstallerInterceptPhase? phase, String? message}) {
-    final current = _lastStatus;
-    if (current == null) return;
-    _emit(
-      current.copyWith(
-        phase: phase ?? current.phase,
-        message: message ?? current.message,
-        uiInstallDirVerified: _uiInstallDirVerified,
-        visibleInstallPath: _visibleInstallPath.isEmpty
-            ? null
-            : _visibleInstallPath,
-      ),
-    );
-  }
-
   void _log(String message) {
     LogManager.instance.write(_logTag, message);
   }
 
-  void _logThrottled(String message) {
-    final now = DateTime.now();
-    if (now.difference(_lastCorrectLogAt) < const Duration(seconds: 2)) return;
-    _lastCorrectLogAt = now;
-    _log(message);
-  }
-
   Future<void> _runDirectExtract() async {
-    _startedAt = DateTime.now();
     _emitLayers(
       phase: InstallerInterceptPhase.listingPayload,
       message: installHome.isEmpty
@@ -587,82 +557,6 @@ class InstallerPathInterceptor {
         otherXmlWritten: otherXmlWritten ?? existing?.otherXmlWritten ?? false,
       ),
     );
-  }
-
-  Future<void> _pollInstallerUi() async {
-    if (!InstallerUiPath.isSupported ||
-        installHome.isEmpty ||
-        androidHome.isEmpty ||
-        androidUserHome.isEmpty) {
-      await _writeTmpOnce(force: false);
-      return;
-    }
-
-    final ui = InstallerUiPath(
-      installHome: installHome,
-      androidHome: androidHome,
-      androidUserHome: androidUserHome,
-      worker: _uiWorker,
-    );
-    final result = await ui.alignVisibleEdits();
-
-    if (result.registryPrimed) {
-      registryPrimed = true;
-    }
-
-    if (result.foundInstallerWindow) {
-      if (result.diagnostics.isNotEmpty) {
-        _logThrottled('UI 诊断: ${result.diagnostics}');
-      }
-
-      if (result.visibleInstallPath.isNotEmpty) {
-        _visibleInstallPath = result.visibleInstallPath;
-      }
-
-      if (result.installDirVerified) {
-        _uiInstallDirVerified = true;
-        if (!_installDirAlignedReported) {
-          _installDirAlignedReported = true;
-          _emitLayers(
-            phase: InstallerInterceptPhase.alignedInstallDir,
-            message: '安装向导界面路径已验证 → $installHome',
-            detail: 'NSIS /D= 与界面读回一致',
-          );
-          _log('安装目录 UI 已验证: $installHome');
-        } else {
-          _refreshLayerStatus();
-        }
-      } else if (result.foundInstallerWindow &&
-          result.visibleInstallPath.isNotEmpty) {
-        _uiInstallDirVerified = false;
-        _logThrottled(
-          '界面仍显示 ${result.visibleInstallPath}，继续纠偏；实际安装以 /D=$installHome 为准',
-        );
-        _refreshLayerStatus(
-          message: 'NSIS /D= 已指定 $installHome，界面仍显示 ${result.visibleInstallPath}',
-        );
-      }
-
-      if (result.sdkEditAligned || result.userHomeEditAligned) {
-        _logThrottled(
-          'SDK/用户配置编辑框 sdk=${result.sdkEditAligned} user=${result.userHomeEditAligned}',
-        );
-      }
-    } else if (_startedAt != null &&
-        !_installDirMissReported &&
-        !_installDirAlignedReported &&
-        DateTime.now().difference(_startedAt!) > _installDirGrace) {
-      _installDirMissReported = true;
-      _emitLayers(
-        phase: InstallerInterceptPhase.installDirMiss,
-        message: installHome.isEmpty
-            ? '未找到安装目录控件'
-            : '未找到安装目录控件，实际安装目录已指定',
-        detail: installHome.isEmpty ? null : installHome,
-      );
-    }
-
-    await _writeTmpOnce(force: false);
   }
 
   Future<void> _writeTmpOnce({required bool force}) async {

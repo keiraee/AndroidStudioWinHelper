@@ -561,6 +561,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
 
     final conflicts = _conflicts(toWrite);
     if (!await _confirmEnvConflicts(conflicts)) return;
+    if (!mounted) return;
 
     final appendPath = toWrite.containsKey('ANDROID_HOME')
         ? InstallEnvDefaults.pathEntriesForAndroidHome(
@@ -938,6 +939,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
               ),
           ],
         ),
+        const SizedBox(height: 12),
         for (final key in _pathKeys) ...[
           Text(
             InstallEnvDefaults.labels[key] ?? key,
@@ -1000,18 +1002,30 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
             ).textTheme.bodySmall?.copyWith(color: context.c.ink2),
           ),
           const SizedBox(height: 8),
-          for (final entry in InstallEnvDefaults.pathEntriesForAndroidHome(
-            _controllers['ANDROID_HOME']!.text.trim(),
-          ))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: SelectableText(
-                entry,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
-              ),
-            ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _controllers['ANDROID_HOME']!,
+            builder: (context, value, _) {
+              final entries = InstallEnvDefaults.pathEntriesForAndroidHome(
+                value.text.trim(),
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final entry in entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: SelectableText(
+                        entry,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.c.ink,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
           const SizedBox(height: 8),
         ],
       ],

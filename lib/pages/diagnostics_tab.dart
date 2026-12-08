@@ -18,10 +18,18 @@ import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
 import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 class DiagnosticsTab extends StatefulWidget {
-  const DiagnosticsTab({super.key, this.onNavigateTab});
+  const DiagnosticsTab({
+    super.key,
+    this.onNavigateTab,
+    this.onStatusesUpdated,
+  });
 
   /// 由父级提供，用于跳转到其他 Tab（传入 relatedTabId）
   final void Function(String tabId)? onNavigateTab;
+
+  /// 当诊断状态刷新后通知父级更新顶部状态栏
+  final void Function(Map<String, DiagnosticStatus> statuses)?
+  onStatusesUpdated;
 
   @override
   State<DiagnosticsTab> createState() => _DiagnosticsTabState();
@@ -60,7 +68,8 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
         CrossValidationCheck(),
       ],
     );
-    // 加载缓存并立即执行快速检查
+    // 加载缓存与当前镜像，并立即执行快速检查
+    _currentMirror = _networkCheck.readCurrentMirror();
     _loadCachedStatuses();
     _runQuickCheck();
   }
@@ -84,6 +93,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
   }
 
   Future<void> _runQuickCheck() async {
+    if (_quickLoading || _fullLoading) return;
     setState(() {
       _quickLoading = true;
       _error = null;
@@ -102,6 +112,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
   }
 
   Future<void> _runFullScan() async {
+    if (_quickLoading || _fullLoading) return;
     setState(() {
       _fullLoading = true;
       _results = [];
@@ -130,6 +141,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
       map[r.checkId] = r.status;
     }
     ScanCache.saveDiagnosticsStatus(map);
+    widget.onStatusesUpdated?.call(map);
   }
 
   Future<void> _testMirrors() async {
@@ -161,18 +173,11 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
     try {
       await _networkCheck.applyMirror(mirror);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('已切换到 ${mirror.name} 镜像源'),
-          backgroundColor: context.c.accent,
-        ),
-      );
+      showMimoSnackBar(context, '已切换到 ${mirror.name} 镜像源', tone: MimoTone.ok);
       setState(() => _currentMirror = mirror.name);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('应用镜像失败：$e'), backgroundColor: context.c.live),
-      );
+      showMimoSnackBar(context, '应用镜像失败：$e', tone: MimoTone.danger);
     }
   }
 
@@ -181,6 +186,8 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
       _navigateToTab(fix.navigateTabId);
       return;
     }
+    final execute = fix.execute;
+    if (execute == null) return;
 
     if (fix.risk == FixRisk.risky) {
       final confirmed = await showDialog<bool>(
@@ -204,21 +211,14 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
     }
 
     try {
-      await fix.execute!();
+      await execute();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('已执行：${fix.label}'),
-          backgroundColor: context.c.accent,
-        ),
-      );
+      showMimoSnackBar(context, '已执行：${fix.label}', tone: MimoTone.ok);
       // 修复后重新检查
       await _runQuickCheck();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('执行失败：$e'), backgroundColor: context.c.live),
-      );
+      showMimoSnackBar(context, '执行失败：$e', tone: MimoTone.danger);
     }
   }
 
@@ -255,30 +255,37 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 OutlinedButton.icon(
-                  onPressed: _quickLoading ? null : _runQuickCheck,
+                  onPressed: (_quickLoading || _fullLoading)
+                      ? null
+                      : _runQuickCheck,
                   icon: _quickLoading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                      ? SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.8,
+                            color: context.c.ink3,
+                          ),
                         )
                       : const Icon(Icons.bolt, size: 18),
                   label: const Text('快速检查'),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
-                  onPressed: _fullLoading ? null : _runFullScan,
+                  onPressed: (_quickLoading || _fullLoading)
+                      ? null
+                      : _runFullScan,
                   icon: _fullLoading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
+                      ? SizedBox(
+                          width: 14,
+                          height: 14,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+                            strokeWidth: 1.8,
+                            color: context.c.ink3,
                           ),
                         )
                       : const Icon(Icons.radar, size: 18),
-                  label: const Text('深度扫描'),
+                  label: Text(_fullLoading ? '扫描中…' : '深度扫描'),
                 ),
               ],
             ),
@@ -286,12 +293,47 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
           const SizedBox(height: 16),
 
           // 错误提示
-          if (_error != null) ...[ErrorPanel(message: _error!)],
+          if (_error != null) ErrorPanel(message: _error!),
+
+          if (_fullLoading)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: MimoStatusCard(
+                title: '深度扫描进行中',
+                dot: MimoTone.blue,
+                status: Text(
+                  '${_results.length}/${_orchestrator.checks.length}',
+                  style: TextStyle(
+                    fontFamily: MimoFont.latin,
+                    fontFamilyFallback: MimoFont.fallback,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.c.accent,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: _orchestrator.checks.isEmpty
+                        ? null
+                        : _results.length / _orchestrator.checks.length,
+                    minHeight: 4,
+                    backgroundColor: context.c.surface3,
+                  ),
+                ),
+              ),
+            ),
 
           // 内容区域
           Expanded(
-            child: _results.isEmpty && !_quickLoading
-                ? const EmptyPanel(hint: '正在准备诊断…')
+            child: _results.isEmpty && !_quickLoading && !_fullLoading
+                ? EmptyPanel(
+                    hint: '暂无诊断结果，点击「快速检查」或「深度扫描」开始诊断。',
+                    actionLabel: '重新检查',
+                    actionIcon: Icons.refresh,
+                    onAction: _runQuickCheck,
+                  )
                 : ListView(
                     children: [
                       // 错误区
@@ -403,33 +445,36 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
               ),
-            GestureDetector(
-              onTap: () =>
-                  setState(() => _expanded[result.checkId] = !isExpanded),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Icon(
-                  isExpanded ? Icons.expand_less : Icons.expand_more,
-                  size: 20,
-                  color: c.ink2,
+            if (result.issues.isNotEmpty)
+              InkWell(
+                borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+                onTap: () =>
+                    setState(() => _expanded[result.checkId] = !isExpanded),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    isExpanded ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                    color: c.ink2,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
-        child: result.issues.isEmpty
-            ? SizedBox.fromSize()
+        child: (!isExpanded || result.issues.isEmpty)
+            ? null
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isExpanded)
-                    for (final issue in result.issues)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            MimoDot(
+                  for (final issue in result.issues)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: MimoDot(
                               tone: issue.severity == IssueSeverity.error
                                   ? MimoTone.danger
                                   : issue.severity == IssueSeverity.warning
@@ -437,26 +482,27 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
                                   : MimoTone.muted,
                               size: 6,
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    issue.message,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(height: 1.4),
-                                  ),
-                                  if (issue.fix != null) ...[
-                                    const SizedBox(height: 6),
-                                    _buildFixButton(issue.fix!),
-                                  ],
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  issue.message,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: c.ink, height: 1.4),
+                                ),
+                                if (issue.fix != null) ...[
+                                  const SizedBox(height: 6),
+                                  _buildFixButton(issue.fix!),
                                 ],
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
+                    ),
                 ],
               ),
       ),
@@ -598,6 +644,17 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
             const SizedBox(height: 8),
           ],
 
+          if (_mirrorResults.isEmpty &&
+              _currentMirror == null &&
+              _googleReachable == null &&
+              !_mirrorLoading)
+            Text(
+              '点击右上角「测试镜像」检测各国内 Maven 镜像延迟与 Google SDK 连通性。',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: c.ink3),
+            ),
+
           // 镜像源列表（细线表格）
           if (_mirrorResults.isNotEmpty) ...[
             Padding(
@@ -605,97 +662,115 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 表头
+                  // 表头（与行宽严格对齐：dot 7 + gap 8 = 15）
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        const SizedBox(width: 32),
-                        SizedBox(width: 60, child: MimoMicroLabel('镜像源')),
+                        const SizedBox(width: 15),
+                        const SizedBox(width: 76, child: MimoMicroLabel('镜像源')),
                         const SizedBox(width: 8),
-                        SizedBox(width: 48, child: MimoMicroLabel('延迟')),
+                        const SizedBox(width: 60, child: MimoMicroLabel('延迟')),
                         const SizedBox(width: 8),
-                        Expanded(child: MimoMicroLabel('主机名')),
-                        const SizedBox(width: 48),
+                        const Expanded(child: MimoMicroLabel('主机名')),
+                        const SizedBox(width: 56),
                       ],
                     ),
                   ),
                   MimoHairline(color: c.border),
                   // 表行
-                  for (final mr in _mirrorResults) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        children: [
-                          MimoDot(
-                            tone: mr.reachable ? MimoTone.ok : MimoTone.danger,
-                            size: 7,
-                          ),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 60,
-                            child: Text(
-                              mr.source.name,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(fontWeight: FontWeight.w500),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 48,
-                            child: Text(
-                              mr.reachable ? '${mr.latencyMs}ms' : '超时',
-                              style: TextStyle(
-                                fontFamily: MimoFont.latin,
-                                fontFamilyFallback: MimoFont.fallback,
-                                fontSize: 12,
-                                color: mr.reachable ? c.ink : c.live,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+                  for (var i = 0; i < _mirrorResults.length; i++) ...[
+                    Builder(
+                      builder: (context) {
+                        final mr = _mirrorResults[i];
+                        final isCurrent = _currentMirror == mr.source.name;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            children: [
+                              MimoDot(
+                                tone:
+                                    mr.reachable ? MimoTone.ok : MimoTone.danger,
+                                size: 7,
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              mr.source.host,
-                              style: TextStyle(
-                                fontFamily: MimoFont.latin,
-                                fontFamilyFallback: MimoFont.fallback,
-                                fontSize: 11.5,
-                                color: c.ink3,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          // 应用按钮
-                          if (mr.reachable &&
-                              _currentMirror != mr.source.name) ...[
-                            const SizedBox(width: 8),
-                            TextButton(
-                              onPressed: () => _applyMirror(mr.source),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                width: 76,
+                                child: Text(
+                                  mr.source.name,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: c.ink,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              child: const Text('应用'),
-                            ),
-                          ],
-                        ],
-                      ),
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                width: 60,
+                                child: Text(
+                                  mr.reachable ? '${mr.latencyMs}ms' : '超时',
+                                  style: TextStyle(
+                                    fontFamily: MimoFont.latin,
+                                    fontFamilyFallback: MimoFont.fallback,
+                                    fontSize: 12,
+                                    color: mr.reachable ? c.ink : c.live,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  mr.source.host,
+                                  style: TextStyle(
+                                    fontFamily: MimoFont.latin,
+                                    fontFamilyFallback: MimoFont.fallback,
+                                    fontSize: 11.5,
+                                    color: c.ink3,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              SizedBox(
+                                width: 56,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: isCurrent
+                                      ? const MimoMicroLabel('当前')
+                                      : mr.reachable
+                                      ? TextButton(
+                                          onPressed: () =>
+                                              _applyMirror(mr.source),
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            minimumSize: Size.zero,
+                                            tapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                          ),
+                                          child: const Text('应用'),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                    if (_mirrorResults.indexOf(mr) < _mirrorResults.length - 1)
+                    if (i < _mirrorResults.length - 1)
                       MimoHairline(color: c.border),
                   ],
                 ],

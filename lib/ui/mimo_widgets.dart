@@ -8,15 +8,25 @@ import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
 
 /// 9.5px 灰标签（导航遥测格、kv 条的上标）
 class MimoMicroLabel extends StatelessWidget {
-  const MimoMicroLabel(this.text, {super.key, this.color});
+  const MimoMicroLabel(
+    this.text, {
+    super.key,
+    this.color,
+    this.maxLines,
+    this.overflow,
+  });
 
   final String text;
   final Color? color;
+  final int? maxLines;
+  final TextOverflow? overflow;
 
   @override
   Widget build(BuildContext context) {
     return Text(
       text,
+      maxLines: maxLines,
+      overflow: overflow,
       style: TextStyle(
         fontFamily: MimoFont.latin,
         fontFamilyFallback: MimoFont.fallback,
@@ -71,13 +81,8 @@ class MimoChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final body = Container(
+    final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: selected ? c.ink : c.surface,
-        borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
-        border: Border.all(color: selected ? c.ink : c.border),
-      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -104,16 +109,21 @@ class MimoChip extends StatelessWidget {
       ),
     );
 
-    final tappable = onTap == null
-        ? body
-        : InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
-            child: body,
-          );
+    final body = Material(
+      color: selected ? c.ink : c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+        side: BorderSide(color: selected ? c.ink : c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? content
+          : InkWell(onTap: onTap, child: content),
+    );
+
     return tooltip == null
-        ? tappable
-        : Tooltip(message: tooltip!, child: tappable);
+        ? body
+        : Tooltip(message: tooltip!, child: body);
   }
 }
 
@@ -148,28 +158,34 @@ class MimoSeg<T> extends StatelessWidget {
             Builder(
               builder: (context) {
                 final active = options[i].value == value;
-                return InkWell(
-                  onTap: () => onChanged(options[i].value),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: active ? c.ink : c.surface,
-                      border: i == options.length - 1
-                          ? null
-                          : Border(right: BorderSide(color: c.border)),
-                    ),
-                    child: Text(
-                      options[i].label,
-                      style: TextStyle(
-                        fontFamily: MimoFont.latin,
-                        fontFamilyFallback: MimoFont.fallback,
-                        fontSize: 12,
-                        height: 1.3,
-                        fontWeight: active ? FontWeight.w500 : FontWeight.w400,
-                        color: active ? c.bg : c.ink2,
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: i == options.length - 1
+                        ? null
+                        : Border(right: BorderSide(color: c.border)),
+                  ),
+                  child: Material(
+                    color: active ? c.ink : c.surface,
+                    child: InkWell(
+                      onTap: () => onChanged(options[i].value),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        child: Text(
+                          options[i].label,
+                          style: TextStyle(
+                            fontFamily: MimoFont.latin,
+                            fontFamilyFallback: MimoFont.fallback,
+                            fontSize: 12,
+                            height: 1.3,
+                            fontWeight: active
+                                ? FontWeight.w500
+                                : FontWeight.w400,
+                            color: active ? c.bg : c.ink2,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -227,25 +243,33 @@ class MimoPanel extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(padding.left, 10, padding.right, 10),
               child: Row(
                 children: [
-                  if (dot != null) ...[
-                    MimoDot(tone: dot!),
-                    const SizedBox(width: 8),
-                  ],
-                  if (title != null)
-                    Flexible(
-                      child: Text(
-                        title!,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (dot != null) ...[
+                          MimoDot(tone: dot!),
+                          const SizedBox(width: 8),
+                        ],
+                        if (title != null)
+                          Flexible(
+                            child: Text(
+                              title!,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                        if (meta != null) ...[
+                          const SizedBox(width: 10),
+                          Flexible(child: meta!),
+                        ],
+                      ],
                     ),
-                  if (meta != null) ...[const SizedBox(width: 10), meta!],
-                  const Spacer(),
-                  ?action,
+                  ),
+                  if (action != null) ...[const SizedBox(width: 10), action!],
                 ],
               ),
             ),
-          if (hasHeader) Divider(height: 1, color: c.border),
+          if (hasHeader && child != null) Divider(height: 1, color: c.border),
           if (child != null) Padding(padding: padding, child: child!),
           if (footer != null) ...[
             Divider(height: 1, color: c.border),
@@ -283,7 +307,11 @@ class MimoKv extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        MimoMicroLabel(label),
+        MimoMicroLabel(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 3),
         Row(
           crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -309,7 +337,13 @@ class MimoKv extends StatelessWidget {
               const SizedBox(width: 3),
               Text(
                 suffix!,
-                style: TextStyle(fontSize: 11, height: 1.2, color: c.ink3),
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 11,
+                  height: 1.2,
+                  color: c.ink3,
+                ),
               ),
             ],
           ],
@@ -397,19 +431,27 @@ class MimoStatusCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Row(
               children: [
-                MimoDot(tone: dot),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
+                Expanded(
+                  child: Row(
+                    children: [
+                      MimoDot(tone: dot),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          title,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      if (status != null) ...[
+                        const SizedBox(width: 10),
+                        status!,
+                      ],
+                    ],
                   ),
                 ),
-                if (status != null) ...[const SizedBox(width: 10), status!],
-                const Spacer(),
-                if (meta != null) ...[meta!, const SizedBox(width: 10)],
-                ?action,
+                if (meta != null) ...[const SizedBox(width: 10), meta!],
+                if (action != null) ...[const SizedBox(width: 10), action!],
               ],
             ),
           ),

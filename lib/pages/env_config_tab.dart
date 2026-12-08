@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'package:androidstudiowinhelper/core/env_path_manager.dart';
@@ -48,6 +49,15 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
   ScanProgress? _progress;
   String? _error;
   final Map<String, TextEditingController> _controllers = {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _loading) return;
+      _loadConfig();
+    });
+  }
 
   @override
   void dispose() {
@@ -397,11 +407,10 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
       if (!mounted) return;
 
       if (result.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${item.variable} 已更新为 $newValue'),
-            backgroundColor: context.c.accent,
-          ),
+        showMimoSnackBar(
+          context,
+          '${item.variable} 已更新为 $newValue',
+          tone: MimoTone.ok,
         );
         await _loadConfig();
       } else {
@@ -754,21 +763,22 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
 
       if (!mounted) return;
       if (batch.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('已成功配置 ${newValues.length} 个环境变量'),
-            backgroundColor: context.c.accent,
-          ),
+        showMimoSnackBar(
+          context,
+          '已成功配置 ${newValues.length} 个环境变量',
+          tone: MimoTone.ok,
         );
+        await _loadConfig();
       } else {
-        setState(() => _error = '部分写入失败：${batch.error}');
+        final errMsg = '部分写入失败：${batch.error}';
+        await _loadConfig();
+        if (mounted) setState(() => _error = errMsg);
       }
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _writing = false);
-      if (mounted) await _loadConfig();
     }
   }
 
@@ -826,15 +836,10 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
       if (!mounted) return;
 
       if (result.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              result.error.isNotEmpty ? result.error : '已将 $path 追加到系统 PATH',
-            ),
-            backgroundColor: result.error.isNotEmpty
-                ? context.c.live
-                : context.c.accent,
-          ),
+        showMimoSnackBar(
+          context,
+          result.error.isNotEmpty ? result.error : '已将 $path 追加到系统 PATH',
+          tone: result.error.isNotEmpty ? MimoTone.danger : MimoTone.ok,
         );
         await _loadConfig();
       } else {
@@ -848,12 +853,26 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
     }
   }
 
+  Future<void> _pickFolderFor(String variable) async {
+    final controller = _controllers[variable];
+    if (controller == null || _writing || _loading) return;
+    final current = controller.text.trim();
+    final picked = await FilePicker.getDirectoryPath(
+      dialogTitle: '选择 $variable 目录',
+      initialDirectory: current.isNotEmpty && Directory(current).existsSync()
+          ? current
+          : null,
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+    controller.text = picked;
+  }
+
   // ==================== UI ====================
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      padding: const EdgeInsets.all(MimoMetrics.gutter),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -872,13 +891,13 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                     icon: const Icon(Icons.recommend_outlined, size: 18),
                     label: const Text('使用推荐配置'),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                 ],
                 ActionButton(
                   label: _result != null ? '重新检测' : '检测环境',
                   icon: Icons.refresh,
                   loading: _loading,
-                  onPressed: _loading ? null : _loadConfig,
+                  onPressed: (_loading || _writing) ? null : _loadConfig,
                 ),
               ],
             ),
@@ -949,31 +968,43 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
     final others = items.where((i) => !i.isCore && !i.deprecated).toList();
     final deprecated = items.where((i) => i.deprecated).toList();
 
+    final busy = _writing || _loading;
+
     return ListView(
       children: [
         if (core.isNotEmpty)
           _groupTitle('推荐变量', subtitle: '与安装向导写入的口径一致，建议同一套 Android 根目录'),
         for (final item in core)
-          _EnvPathCard(
-            item: item,
-            controller: _controllers[item.variable],
-            onApply: (value) => _applyVariable(item, value),
-            onApplyWithDir: (value) =>
-                _applyVariable(item, value, createDir: true),
-            onClear: null,
-            onUseDefault: () => _useDefaultFor(item),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _EnvPathCard(
+              item: item,
+              controller: _controllers[item.variable],
+              disabled: busy,
+              onPickFolder: () => _pickFolderFor(item.variable),
+              onApply: (value) => _applyVariable(item, value),
+              onApplyWithDir: (value) =>
+                  _applyVariable(item, value, createDir: true),
+              onClear: null,
+              onUseDefault: () => _useDefaultFor(item),
+            ),
           ),
         if (others.isNotEmpty)
           _groupTitle('其他相关变量', subtitle: '系统里检测到的安卓/Java 相关变量，按需调整'),
         for (final item in others)
-          _EnvPathCard(
-            item: item,
-            controller: _controllers[item.variable],
-            onApply: (value) => _applyVariable(item, value),
-            onApplyWithDir: (value) =>
-                _applyVariable(item, value, createDir: true),
-            onClear: null,
-            onUseDefault: () => _useDefaultFor(item),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _EnvPathCard(
+              item: item,
+              controller: _controllers[item.variable],
+              disabled: busy,
+              onPickFolder: () => _pickFolderFor(item.variable),
+              onApply: (value) => _applyVariable(item, value),
+              onApplyWithDir: (value) =>
+                  _applyVariable(item, value, createDir: true),
+              onClear: null,
+              onUseDefault: () => _useDefaultFor(item),
+            ),
           ),
         if (deprecated.isNotEmpty)
           _groupTitle(
@@ -981,38 +1012,29 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
             subtitle: '这些变量新版 Android Studio 已不再使用，留着反而会引发冲突',
           ),
         for (final item in deprecated)
-          _EnvPathCard(
-            item: item,
-            controller: null,
-            onApply: (_) {},
-            onApplyWithDir: (_) {},
-            onClear: () => _clearVariable(item),
-            onUseDefault: null,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _EnvPathCard(
+              item: item,
+              controller: null,
+              disabled: busy,
+              onPickFolder: null,
+              onApply: (_) {},
+              onApplyWithDir: (_) {},
+              onClear: () => _clearVariable(item),
+              onUseDefault: null,
+            ),
           ),
         if (pathEntries.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: MimoPanel(
+              title: 'PATH 中的 SDK 子目录',
+              dot: MimoTone.blue,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.alt_route_outlined,
-                        size: 20,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'PATH 中的 SDK 子目录',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
                   Text(
                     '修改 ANDROID_HOME 时，这里已在 PATH 的条目会自动跟着改到新路径。',
                     style: Theme.of(
@@ -1023,6 +1045,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                   for (final entry in pathEntries)
                     _PathEntryTile(
                       entry: entry,
+                      disabled: busy,
                       onAppend: () => _appendPath(entry.fullPath),
                       onAppendWithDir: () =>
                           _appendPath(entry.fullPath, createDir: true),
@@ -1035,15 +1058,18 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
         Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 24),
           child: FilledButton.icon(
-            onPressed: _writing ? null : _applyAllPending,
+            onPressed: busy ? null : _applyAllPending,
             icon: _writing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: context.c.ink3,
+                    ),
                   )
-                : const Icon(Icons.auto_fix_high),
-            label: const Text('一键应用当前所有环境变量'),
+                : const Icon(Icons.auto_fix_high, size: 18),
+            label: Text(_writing ? '正在应用…' : '一键应用当前所有环境变量'),
           ),
         ),
       ],
@@ -1055,6 +1081,8 @@ class _EnvPathCard extends StatelessWidget {
   const _EnvPathCard({
     required this.item,
     required this.controller,
+    required this.disabled,
+    required this.onPickFolder,
     required this.onApply,
     required this.onApplyWithDir,
     required this.onClear,
@@ -1063,6 +1091,8 @@ class _EnvPathCard extends StatelessWidget {
 
   final EnvPathItem item;
   final TextEditingController? controller;
+  final bool disabled;
+  final VoidCallback? onPickFolder;
   final void Function(String value) onApply;
   final void Function(String value) onApplyWithDir;
   final VoidCallback? onClear;
@@ -1150,11 +1180,16 @@ class _EnvPathCard extends StatelessWidget {
                   child: SelectableText(
                     item.currentValue,
                     style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.ink,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
                 CopyButton(value: item.currentValue),
+                if (item.exists) ...[
+                  const SizedBox(width: 4),
+                  FolderButton(onTap: () => openInExplorer(item.currentValue)),
+                ],
               ],
             ),
             const SizedBox(height: 6),
@@ -1186,50 +1221,71 @@ class _EnvPathCard extends StatelessWidget {
           const SizedBox(height: 12),
           if (onClear != null)
             OutlinedButton.icon(
-              onPressed: onClear,
+              onPressed: disabled ? null : onClear,
               icon: const Icon(Icons.delete_outline, size: 16),
               label: const Text('清除该变量'),
             ),
           if (onClear == null && controller != null) ...[
-            TextField(
-              controller: controller,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: '新路径',
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    enabled: !disabled,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      labelText: '新路径',
+                    ),
+                  ),
+                ),
+                if (onPickFolder != null) ...[
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: '选择文件夹',
+                    onPressed: disabled ? null : onPickFolder,
+                    icon: const Icon(Icons.folder_open),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () {
-                    final value = controller!.text.trim();
-                    if (value.isNotEmpty) onApply(value);
-                  },
-                  icon: const Icon(Icons.check, size: 16),
-                  label: const Text('应用'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    final value = controller!.text.trim();
-                    if (value.isNotEmpty) onApplyWithDir(value);
-                  },
-                  icon: const Icon(Icons.create_new_folder_outlined, size: 16),
-                  label: const Text('创建目录并应用'),
-                ),
-                if (onUseDefault != null &&
-                    item.suggestedDefault.isNotEmpty &&
-                    item.suggestedDefault != controller!.text)
-                  TextButton(
-                    onPressed: onUseDefault,
-                    child: const Text('使用默认值'),
-                  ),
-              ],
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller!,
+              builder: (context, textValue, _) {
+                final trimmed = textValue.text.trim();
+                final canApply = !disabled && trimmed.isNotEmpty;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: canApply ? () => onApply(trimmed) : null,
+                      icon: const Icon(Icons.check, size: 16),
+                      label: const Text('应用'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed:
+                          canApply ? () => onApplyWithDir(trimmed) : null,
+                      icon: const Icon(
+                        Icons.create_new_folder_outlined,
+                        size: 16,
+                      ),
+                      label: const Text('创建目录并应用'),
+                    ),
+                    if (onUseDefault != null &&
+                        item.suggestedDefault.isNotEmpty &&
+                        item.suggestedDefault != trimmed)
+                      TextButton(
+                        onPressed: disabled ? null : onUseDefault,
+                        child: const Text('使用默认值'),
+                      ),
+                  ],
+                );
+              },
             ),
           ],
         ],
@@ -1241,11 +1297,13 @@ class _EnvPathCard extends StatelessWidget {
 class _PathEntryTile extends StatelessWidget {
   const _PathEntryTile({
     required this.entry,
+    required this.disabled,
     required this.onAppend,
     required this.onAppendWithDir,
   });
 
   final EnvPathEntry entry;
+  final bool disabled;
   final VoidCallback onAppend;
   final VoidCallback onAppendWithDir;
 
@@ -1292,7 +1350,7 @@ class _PathEntryTile extends StatelessWidget {
           if (!entry.inPath && entry.exists) ...[
             const SizedBox(width: 8),
             TextButton(
-              onPressed: onAppend,
+              onPressed: disabled ? null : onAppend,
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 minimumSize: Size.zero,
@@ -1304,7 +1362,7 @@ class _PathEntryTile extends StatelessWidget {
           if (!entry.inPath && !entry.exists) ...[
             const SizedBox(width: 8),
             TextButton(
-              onPressed: onAppendWithDir,
+              onPressed: disabled ? null : onAppendWithDir,
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 minimumSize: Size.zero,

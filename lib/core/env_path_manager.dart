@@ -561,12 +561,12 @@ if ($result.Count -eq 0) { '{}' } else { $result | ConvertTo-Json -Compress }
   // ── 结果解析 ──
 
   EnvPathConfigResult _parseOutput(PowerShellResult result) {
-    final _log = (String msg) => LogManager.instance.write('EnvPath', msg);
+    void log(String msg) => LogManager.instance.write('EnvPath', msg);
 
     // 优先用 jsonResult
     if (result.jsonResult != null) {
       final parsed = EnvPathConfigResult.fromJson(result.jsonResult!);
-      _log(
+      log(
         '解析成功: ${parsed.items.length} 个变量, ${parsed.pathEntries.length} 个 PATH 条目',
       );
       return parsed;
@@ -574,7 +574,7 @@ if ($result.Count -eq 0) { '{}' } else { $result | ConvertTo-Json -Compress }
 
     // 回退：从 stdout 提取
     final stdoutText = result.stdout;
-    _log(
+    log(
       'stdout (前1000字符): ${stdoutText.length > 1000 ? stdoutText.substring(0, 1000) : stdoutText}',
     );
 
@@ -602,7 +602,7 @@ if ($result.Count -eq 0) { '{}' } else { $result | ConvertTo-Json -Compress }
     }
 
     if (jsonText.isEmpty) {
-      _log('JSON 为空，返回空结果');
+      log('JSON 为空，返回空结果');
       return const EnvPathConfigResult(items: [], pathEntries: []);
     }
 
@@ -612,12 +612,12 @@ if ($result.Count -eq 0) { '{}' } else { $result | ConvertTo-Json -Compress }
         throw StateError('检测结果格式无效。');
       }
       final parsed = EnvPathConfigResult.fromJson(decoded);
-      _log(
+      log(
         '解析成功: ${parsed.items.length} 个变量, ${parsed.pathEntries.length} 个 PATH 条目',
       );
       return parsed;
     } on FormatException catch (error) {
-      _log('JSON 解析失败: $error');
+      log('JSON 解析失败: $error');
       throw StateError('检测结果 JSON 解析失败：$error');
     }
   }

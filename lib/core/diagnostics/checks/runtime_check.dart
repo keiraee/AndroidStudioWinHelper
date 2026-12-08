@@ -47,7 +47,7 @@ class RuntimeCheck implements DiagnosticCheck {
       final result = Process.runSync('reg', ['query', r'HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\X64', '/v', 'Version']);
       if (result.exitCode == 0) {
         final output = result.stdout.toString();
-        final match = RegExp(r'Versity+\s+REG_SZ\s+(.+)').firstMatch(output);
+        final match = RegExp(r'Version\s+REG_SZ\s+(.+)').firstMatch(output);
         if (match != null) return [match.group(1)!.trim()];
       }
     } catch (_) {}

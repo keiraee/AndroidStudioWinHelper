@@ -377,16 +377,26 @@ class _DownloadTabState extends State<DownloadTab> {
     await openInExplorer(dir);
   }
 
+  Future<bool> _ensureDownloadFolder() async {
+    if (_settings.hasDownloadDirectory) return true;
+    return _confirmDownloadFolder();
+  }
+
+  Future<void> _changeDownloadFolder() async {
+    final picked = await _pickFolder();
+    if (picked == null || picked.isEmpty) return;
+    await _applyDownloadDir(picked);
+  }
+
   Future<void> _startDownload(StudioVersion v) async {
     if (v.downloadUrl.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('该版本没有可用的 Windows 下载链接')));
+      showMimoSnackBar(context, '该版本没有可用的 Windows 下载链接');
       return;
     }
 
-    if (!await _confirmDownloadFolder()) return;
+    if (!await _ensureDownloadFolder()) return;
+    if (!mounted) return;
 
     setState(() => _checkingKey = v.version);
     final reachable = await _reachability.verifyDownload(v.downloadUrl);
@@ -456,17 +466,15 @@ class _DownloadTabState extends State<DownloadTab> {
   }
 
   Future<void> _resumeTask(DownloadTask task) async {
-    if (!await _confirmDownloadFolder()) return;
     final matched = _versionFor(task.versionKey);
     if (matched != null) {
       await _startDownload(matched);
       return;
     }
+    if (!await _ensureDownloadFolder()) return;
+    if (!mounted) return;
     if (task.url.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('找不到该任务的下载链接，无法续传')));
+      showMimoSnackBar(context, '找不到该任务的下载链接，无法续传');
       return;
     }
     _downloadManager.start(task.versionKey, task.url);
@@ -521,7 +529,7 @@ class _DownloadTabState extends State<DownloadTab> {
         ).isEmpty;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      padding: const EdgeInsets.all(MimoMetrics.gutter),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -550,13 +558,32 @@ class _DownloadTabState extends State<DownloadTab> {
           if (_settings.hasDownloadDirectory)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                '保存到 ${_settings.downloadDirectory}',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      '保存到 ${_settings.downloadDirectory}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.c.ink3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: _changeDownloadFolder,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('更改'),
+                  ),
+                ],
               ),
             ),
           const SizedBox(height: 12),
@@ -591,51 +618,68 @@ class _DownloadTabState extends State<DownloadTab> {
     final yearItems = <int?>[null, ...years];
     final yearValue = yearItems.contains(_selectedYear) ? _selectedYear : null;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            MimoSeg<String>(
-              options: [
-                (value: '', label: '全部'),
-                for (final ch in channels)
-                  (value: ch, label: channelDisplayName(ch)),
+    return ListenableBuilder(
+      listenable: _downloadManager,
+      builder: (context, _) {
+        final downloadingCount = _downloadManager.inProgressTasks.length;
+        final completedCount = _downloadManager.completedTasks.length;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                MimoSeg<String>(
+                  options: [
+                    (value: '', label: '全部'),
+                    for (final ch in channels)
+                      (value: ch, label: channelDisplayName(ch)),
+                  ],
+                  value: channelValue,
+                  onChanged: (value) => setState(() {
+                    _pane = _DownloadPane.catalog;
+                    _selectedChannel = (value.isEmpty) ? null : value;
+                    _showHistory = false;
+                  }),
+                ),
+                const SizedBox(width: 12),
+                MimoSeg<int?>(
+                  options: [
+                    (value: null, label: '全部年份'),
+                    for (final year in years) (value: year, label: '$year'),
+                  ],
+                  value: yearValue,
+                  onChanged: (value) => setState(() {
+                    _pane = _DownloadPane.catalog;
+                    _selectedYear = value;
+                    _showHistory = false;
+                  }),
+                ),
+                const SizedBox(width: 12),
+                MimoSeg<_DownloadPane>(
+                  options: [
+                    (value: _DownloadPane.catalog, label: '版本列表'),
+                    (
+                      value: _DownloadPane.downloading,
+                      label: downloadingCount > 0
+                          ? '下载中 ($downloadingCount)'
+                          : '下载中',
+                    ),
+                    (
+                      value: _DownloadPane.completed,
+                      label: completedCount > 0
+                          ? '已完成 ($completedCount)'
+                          : '已完成',
+                    ),
+                  ],
+                  value: _pane,
+                  onChanged: (value) => setState(() => _pane = value),
+                ),
               ],
-              value: channelValue,
-              onChanged: (value) => setState(() {
-                _pane = _DownloadPane.catalog;
-                _selectedChannel = (value.isEmpty) ? null : value;
-                _showHistory = false;
-              }),
             ),
-            const SizedBox(width: 12),
-            MimoSeg<int?>(
-              options: [
-                (value: null, label: '全部年份'),
-                for (final year in years) (value: year, label: '$year'),
-              ],
-              value: yearValue,
-              onChanged: (value) => setState(() {
-                _pane = _DownloadPane.catalog;
-                _selectedYear = value;
-                _showHistory = false;
-              }),
-            ),
-            const SizedBox(width: 12),
-            MimoSeg<_DownloadPane>(
-              options: const [
-                (value: _DownloadPane.catalog, label: '版本列表'),
-                (value: _DownloadPane.downloading, label: '下载中'),
-                (value: _DownloadPane.completed, label: '已完成'),
-              ],
-              value: _pane,
-              onChanged: (value) => setState(() => _pane = value),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -727,31 +771,25 @@ class _DownloadTabState extends State<DownloadTab> {
       child: MimoPanel(
         title: title,
         dot: dot,
-        meta: tappable
-            ? null
-            : Text(
-                subtitle,
-                style: TextStyle(
-                  fontFamily: MimoFont.latin,
-                  fontFamilyFallback: MimoFont.fallback,
-                  fontSize: 12,
-                  height: 1.3,
-                  color: c.ink2,
-                ),
-              ),
         action: tappable
-            ? InkWell(
+            ? MimoChip(
+                label: '查看新版',
+                icon: Icons.arrow_forward,
+                tone: MimoTone.warn,
                 onTap: () => _showUpgradeTarget(report),
-                child: Icon(Icons.arrow_forward_ios, size: 12, color: c.ink2),
               )
             : null,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        child: tappable
-            ? Text(
-                subtitle,
-                style: TextStyle(fontSize: 12, height: 1.5, color: c.ink2),
-              )
-            : null,
+        child: Text(
+          subtitle,
+          style: TextStyle(
+            fontFamily: MimoFont.latin,
+            fontFamilyFallback: MimoFont.fallback,
+            fontSize: 12,
+            height: 1.4,
+            color: c.ink2,
+          ),
+        ),
       ),
     );
   }
@@ -771,20 +809,13 @@ class _DownloadTabState extends State<DownloadTab> {
         }
 
         if (_archiveFailed) {
-          return ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: EmptyPanel(
-                  icon: Icons.wifi_off_outlined,
-                  title: '网络出现错误',
-                  hint: '无法访问 Android Studio 归档页。可打开浏览器前往官方归档。',
-                  actionLabel: '打开归档页',
-                  actionIcon: Icons.open_in_browser,
-                  onAction: () => openUrl(Reachability.archiveFallbackUrl),
-                ),
-              ),
-            ],
+          return EmptyPanel(
+            icon: Icons.wifi_off_outlined,
+            title: '网络出现错误',
+            hint: '无法访问 Android Studio 归档页。可打开浏览器前往官方归档。',
+            actionLabel: '打开归档页',
+            actionIcon: Icons.open_in_browser,
+            onAction: () => openUrl(Reachability.archiveFallbackUrl),
           );
         }
 
@@ -817,6 +848,7 @@ class _DownloadTabState extends State<DownloadTab> {
               return _VersionCard(
                 version: v,
                 downloadTask: _downloadManager.taskFor(v.version),
+                checking: _checkingKey == v.version,
                 showCopyLink: _copyLinkKeys.contains(v.version),
                 onDownloadAction: (action) => _handleDownloadAction(v, action),
               );
@@ -920,6 +952,8 @@ class _DownloadTabState extends State<DownloadTab> {
                   ? '$sysLabel Build $buildStr — 版本过低，新版 Android Studio (2024.3+) 需要 Win10 2004 (Build 19041) 及以上'
                   : '$sysLabel Build $buildStr — 兼容所有版本',
               style: TextStyle(
+                fontFamily: MimoFont.latin,
+                fontFamilyFallback: MimoFont.fallback,
                 fontSize: 12,
                 height: 1.3,
                 color: isOld ? c.live : c.ink,
@@ -1056,11 +1090,36 @@ class _ShelfTaskCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               sizeText,
-              style: TextStyle(fontSize: 12, height: 1.3, color: c.ink2),
+              style: TextStyle(
+                fontFamily: MimoFont.latin,
+                fontFamilyFallback: MimoFont.fallback,
+                fontSize: 12,
+                height: 1.3,
+                color: c.ink2,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
+            if (task.state == DownloadState.error &&
+                task.errorMessage.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                '下载失败: ${task.errorMessage}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 12,
+                  height: 1.3,
+                  color: c.live,
+                ),
+              ),
+            ],
             if (!isDone) ...[
               const SizedBox(height: 8),
-              LinearProgressIndicator(value: task.percent),
+              LinearProgressIndicator(
+                value: task.totalBytes > 0 ? task.percent : null,
+              ),
             ],
             const SizedBox(height: 8),
             Wrap(
@@ -1210,6 +1269,7 @@ class _FeaturedVersionCard extends StatelessWidget {
                   onAction: onDownloadAction,
                   hasUrl: version.downloadUrl.isNotEmpty,
                   showCopyLink: showCopyLink,
+                  checking: checking,
                 ),
               ),
           ],
@@ -1225,12 +1285,14 @@ class _VersionCard extends StatelessWidget {
     this.downloadTask,
     required this.onDownloadAction,
     this.showCopyLink = false,
+    this.checking = false,
   });
 
   final StudioVersion version;
   final DownloadTask? downloadTask;
   final void Function(DownloadAction action) onDownloadAction;
   final bool showCopyLink;
+  final bool checking;
 
   @override
   Widget build(BuildContext context) {
@@ -1239,12 +1301,13 @@ class _VersionCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: c.surface2,
+        color: c.surface,
         borderRadius: BorderRadius.circular(MimoMetrics.radius),
         border: Border.all(color: c.border),
       ),
+      clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         expandedAlignment: Alignment.centerLeft,
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         leading: Icon(
@@ -1256,10 +1319,10 @@ class _VersionCard extends StatelessWidget {
             _ => Icons.build_circle_outlined,
           },
           color: switch (version.channel) {
-            'release' => Colors.green,
-            'beta' => Colors.orange,
-            'eap' => Colors.deepPurple,
-            'archive' => Colors.blueGrey,
+            'release' => c.green,
+            'beta' => c.amber,
+            'eap' => c.orange,
+            'archive' => c.ink3,
             _ => c.accent,
           },
         ),
@@ -1268,6 +1331,7 @@ class _VersionCard extends StatelessWidget {
             Flexible(
               child: Text(
                 version.codename.isEmpty ? version.version : version.codename,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
@@ -1281,7 +1345,13 @@ class _VersionCard extends StatelessWidget {
               ),
               child: Text(
                 version.channelLabel,
-                style: TextStyle(fontSize: 11, height: 1.3, color: c.ink2),
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 11,
+                  height: 1.3,
+                  color: c.ink2,
+                ),
               ),
             ),
           ],
@@ -1292,20 +1362,33 @@ class _VersionCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               version.version,
-              style: TextStyle(fontSize: 12, height: 1.3, color: c.ink2),
+              style: TextStyle(
+                fontFamily: MimoFont.latin,
+                fontFamilyFallback: MimoFont.fallback,
+                fontSize: 12,
+                height: 1.3,
+                color: c.ink2,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
               version.buildNumber,
-              style: TextStyle(fontSize: 11, height: 1.3, color: c.ink3),
+              style: TextStyle(
+                fontFamily: MimoFont.latin,
+                fontFamilyFallback: MimoFont.fallback,
+                fontSize: 11,
+                height: 1.3,
+                color: c.ink3,
+              ),
             ),
           ],
         ),
         children: [
+          Divider(height: 1, color: c.border),
           Align(
             alignment: Alignment.centerLeft,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -1323,10 +1406,29 @@ class _VersionCard extends StatelessWidget {
                         version.releaseNotes,
                         maxLines: 8,
                         overflow: TextOverflow.fade,
-                        style: TextStyle(fontSize: 12, height: 1.5),
+                        style: TextStyle(
+                          fontFamily: MimoFont.latin,
+                          fontFamilyFallback: MimoFont.fallback,
+                          fontSize: 12,
+                          height: 1.5,
+                          color: c.ink,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
+                  ],
+                  if (checking) ...[
+                    Text(
+                      '正在验证下载链接…',
+                      style: TextStyle(
+                        fontFamily: MimoFont.latin,
+                        fontFamilyFallback: MimoFont.fallback,
+                        fontSize: 11.5,
+                        height: 1.3,
+                        color: c.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                   ],
                   if (version.downloadUrl.isNotEmpty)
                     Align(
@@ -1336,6 +1438,7 @@ class _VersionCard extends StatelessWidget {
                         onAction: onDownloadAction,
                         hasUrl: version.downloadUrl.isNotEmpty,
                         showCopyLink: showCopyLink,
+                        checking: checking,
                       ),
                     ),
                 ],

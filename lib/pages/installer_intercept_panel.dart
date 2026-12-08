@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:androidstudiowinhelper/core/installer_path_interceptor.dart';
@@ -34,6 +36,7 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
   );
 
   bool _finished = false;
+  StreamSubscription<InstallerInterceptStatus>? _sub;
 
   @override
   void initState() {
@@ -43,7 +46,7 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
       _status = last;
       _finished = _isTerminal(last.phase);
     }
-    widget.interceptor.statusStream.listen(
+    _sub = widget.interceptor.statusStream.listen(
       (status) {
         if (!mounted) return;
         setState(() {
@@ -71,6 +74,12 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
       },
     );
     widget.interceptor.ensureStarted();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   bool _isTerminal(InstallerInterceptPhase phase) {
@@ -197,7 +206,9 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
           ),
           const SizedBox(height: 8),
           MimoMicroLabel('当前文件'),
-          Expanded(
+          const SizedBox(height: 2),
+          SizedBox(
+            height: 44,
             child: SingleChildScrollView(
               child: SelectableText(
                 currentFile.isEmpty ? '—' : currentFile,
@@ -347,10 +358,14 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
                     Icon(
                       _status.phase == InstallerInterceptPhase.done
                           ? Icons.check_circle_outline
+                          : _status.phase == InstallerInterceptPhase.error
+                          ? Icons.error_outline
                           : Icons.info_outline,
                       color: _status.phase == InstallerInterceptPhase.done
-                          ? colorScheme.primary
-                          : colorScheme.outline,
+                          ? context.c.green
+                          : _status.phase == InstallerInterceptPhase.error
+                          ? context.c.live
+                          : context.c.ink2,
                       size: 20,
                     ),
                   const SizedBox(width: 10),
