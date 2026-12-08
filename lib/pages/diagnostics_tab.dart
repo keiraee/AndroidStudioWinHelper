@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:androidstudiowinhelper/core/diagnostics/checks/adb_path_check.dart';
 import 'package:androidstudiowinhelper/core/diagnostics/checks/cross_validation_check.dart';
@@ -14,6 +15,8 @@ import 'package:androidstudiowinhelper/core/diagnostics/diagnostic_result.dart';
 import 'package:androidstudiowinhelper/core/diagnostics/mirror_source.dart';
 import 'package:androidstudiowinhelper/core/scan_cache.dart';
 import 'package:androidstudiowinhelper/pages/shared_widgets.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 class DiagnosticsTab extends StatefulWidget {
   const DiagnosticsTab({super.key, this.onNavigateTab});
@@ -47,15 +50,17 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
   void initState() {
     super.initState();
     _networkCheck = NetworkCheck();
-    _orchestrator = DiagnosticOrchestrator(checks: [
-      JdkCheck(),
-      SdkCheck(),
-      GradleCheck(),
-      AdbPathCheck(),
-      RuntimeCheck(),
-      _networkCheck,
-      CrossValidationCheck(),
-    ]);
+    _orchestrator = DiagnosticOrchestrator(
+      checks: [
+        JdkCheck(),
+        SdkCheck(),
+        GradleCheck(),
+        AdbPathCheck(),
+        RuntimeCheck(),
+        _networkCheck,
+        CrossValidationCheck(),
+      ],
+    );
     // 加载缓存并立即执行快速检查
     _loadCachedStatuses();
     _runQuickCheck();
@@ -231,17 +236,20 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
 
-    final errorResults =
-        _results.where((r) => r.status == DiagnosticStatus.error).toList();
-    final warningResults =
-        _results.where((r) => r.status == DiagnosticStatus.warning).toList();
-    final okResults =
-        _results.where((r) => r.status == DiagnosticStatus.ok).toList();
+    final errorResults = _results
+        .where((r) => r.status == DiagnosticStatus.error)
+        .toList();
+    final warningResults = _results
+        .where((r) => r.status == DiagnosticStatus.warning)
+        .toList();
+    final okResults = _results
+        .where((r) => r.status == DiagnosticStatus.ok)
+        .toList();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -274,7 +282,9 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Icon(Icons.radar, size: 18),
                   label: const Text('深度扫描'),
@@ -285,9 +295,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
           const SizedBox(height: 16),
 
           // 错误提示
-          if (_error != null) ...[
-            ErrorPanel(message: _error!),
-          ],
+          if (_error != null) ...[ErrorPanel(message: _error!)],
 
           // 内容区域
           Expanded(
@@ -301,10 +309,11 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
                           context,
                           icon: Icons.error_outline,
                           title: '错误',
-                          color: colorScheme.error,
                           count: errorResults.length,
+                          tone: MimoTone.danger,
                         ),
-                        for (final r in errorResults) _buildResultCard(r),
+                        for (final r in errorResults)
+                          _buildResultCard(r, MimoTone.danger),
                         const SizedBox(height: 12),
                       ],
                       // 警告区
@@ -313,10 +322,11 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
                           context,
                           icon: Icons.warning_amber_rounded,
                           title: '警告',
-                          color: colorScheme.tertiary,
                           count: warningResults.length,
+                          tone: MimoTone.warn,
                         ),
-                        for (final r in warningResults) _buildResultCard(r),
+                        for (final r in warningResults)
+                          _buildResultCard(r, MimoTone.warn),
                         const SizedBox(height: 12),
                       ],
                       // 正常区
@@ -325,8 +335,8 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
                           context,
                           icon: Icons.check_circle_outline,
                           title: '正常',
-                          color: Colors.green,
                           count: okResults.length,
+                          tone: MimoTone.ok,
                         ),
                         for (final r in okResults) _buildOkTile(r),
                         const SizedBox(height: 12),
@@ -350,37 +360,25 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
     BuildContext context, {
     required IconData icon,
     required String title,
-    required Color color,
     required int count,
+    required MimoTone tone,
   }) {
+    final c = context.c;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 6),
+          MimoDot(tone: tone, size: 8),
+          const SizedBox(width: 8),
           Text(
             title,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              '$count',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w600,
-                  ),
+              color: context.mimo.tone(tone),
+              fontWeight: FontWeight.w600,
             ),
           ),
+          const SizedBox(width: 10),
+          MimoChip(label: '$count', selected: false, tone: tone),
         ],
       ),
     );
@@ -388,126 +386,89 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
 
   // ── 错误/警告结果卡片 ──
 
-  Widget _buildResultCard(DiagnosticResult result) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isError = result.status == DiagnosticStatus.error;
-    final cardColor = isError
-        ? colorScheme.errorContainer.withValues(alpha: 0.35)
-        : colorScheme.tertiaryContainer.withValues(alpha: 0.35);
-    final borderColor = isError
-        ? colorScheme.error.withValues(alpha: 0.3)
-        : colorScheme.tertiary.withValues(alpha: 0.3);
-    final iconColor = isError ? colorScheme.error : colorScheme.tertiary;
-
+  Widget _buildResultCard(DiagnosticResult result, MimoTone tone) {
+    final c = context.c;
     final isExpanded = _expanded[result.checkId] ?? true;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      color: cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: borderColor),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () =>
-            setState(() => _expanded[result.checkId] = !isExpanded),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 标题行
-              Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: MimoPanel(
+        title: result.title,
+        dot: tone,
+        tint: mimoTint(context, tone),
+        action: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (result.relatedTabId != null)
+              TextButton.icon(
+                onPressed: () => _navigateToTab(result.relatedTabId),
+                icon: const Icon(Icons.open_in_new, size: 14),
+                label: const Text('前往处理'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            GestureDetector(
+              onTap: () =>
+                  setState(() => _expanded[result.checkId] = !isExpanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Icon(
+                  isExpanded ? Icons.expand_less : Icons.expand_more,
+                  size: 20,
+                  color: c.ink2,
+                ),
+              ),
+            ),
+          ],
+        ),
+        child: result.issues.isEmpty
+            ? SizedBox.fromSize()
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    isError
-                        ? Icons.error_outline
-                        : Icons.warning_amber_rounded,
-                    size: 20,
-                    color: iconColor,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      result.title,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ),
-                  // 跳转按钮
-                  if (result.relatedTabId != null)
-                    TextButton.icon(
-                      onPressed: () => _navigateToTab(result.relatedTabId),
-                      icon: const Icon(Icons.open_in_new, size: 14),
-                      label: const Text('前往处理'),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  if (isExpanded)
+                    for (final issue in result.issues)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            MimoDot(
+                              tone: issue.severity == IssueSeverity.error
+                                  ? MimoTone.danger
+                                  : issue.severity == IssueSeverity.warning
+                                  ? MimoTone.warn
+                                  : MimoTone.muted,
+                              size: 6,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    issue.message,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(height: 1.4),
+                                  ),
+                                  if (issue.fix != null) ...[
+                                    const SizedBox(height: 6),
+                                    _buildFixButton(issue.fix!),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    isExpanded
-                        ? Icons.expand_less
-                        : Icons.expand_more,
-                    size: 20,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
                 ],
               ),
-
-              // 展开的 issue 列表
-              if (isExpanded && result.issues.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                for (final issue in result.issues)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          margin: const EdgeInsets.only(top: 2),
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: issue.severity == IssueSeverity.error
-                                ? colorScheme.error
-                                : issue.severity == IssueSeverity.warning
-                                    ? colorScheme.tertiary
-                                    : colorScheme.outline,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                issue.message,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(height: 1.4),
-                              ),
-                              if (issue.fix != null) ...[
-                                const SizedBox(height: 6),
-                                _buildFixButton(issue.fix!),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -515,7 +476,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
   // ── 修复按钮 ──
 
   Widget _buildFixButton(FixAction fix) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
     final isSafe = fix.risk == FixRisk.safe;
 
     return SizedBox(
@@ -525,13 +486,13 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
         icon: Icon(
           isSafe ? Icons.build_outlined : Icons.warning_amber_rounded,
           size: 15,
-          color: isSafe ? colorScheme.primary : colorScheme.error,
+          color: isSafe ? c.accent : c.live,
         ),
         label: Text(
           fix.label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: isSafe ? colorScheme.primary : colorScheme.error,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: isSafe ? c.accent : c.live),
         ),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
@@ -539,27 +500,28 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           side: BorderSide(
             color: isSafe
-                ? colorScheme.primary.withValues(alpha: 0.4)
-                : colorScheme.error.withValues(alpha: 0.4),
+                ? c.accent.withValues(alpha: 0.4)
+                : c.live.withValues(alpha: 0.4),
           ),
         ),
       ),
     );
   }
 
-  // ── 正常结果 tile ──
+  // ── 正常结果行 ──
 
   Widget _buildOkTile(DiagnosticResult result) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 6),
-      color: colorScheme.surfaceContainerLow,
-      child: Padding(
+    final c = context.c;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.border)),
+        ),
         child: Row(
           children: [
-            const Icon(Icons.check_circle_outline,
-                size: 18, color: Colors.green),
+            MimoDot(tone: MimoTone.ok, size: 7),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -567,21 +529,7 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '正常',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Colors.green,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-            ),
+            MimoChip(label: '正常', tone: MimoTone.ok, selected: false),
           ],
         ),
       ),
@@ -591,174 +539,184 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
   // ── 网络 / 镜像区 ──
 
   Widget _buildNetworkSection() {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 标题行
+    return MimoPanel(
+      title: '网络与镜像源',
+      dot: MimoTone.blue,
+      action: OutlinedButton.icon(
+        onPressed: _mirrorLoading ? null : _testMirrors,
+        icon: _mirrorLoading
+            ? const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.speed, size: 16),
+        label: const Text('测试镜像'),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 当前镜像源
+          if (_currentMirror != null) ...[
             Row(
               children: [
-                Icon(Icons.wifi_tethering_outlined,
-                    size: 20, color: colorScheme.primary),
+                MimoDot(tone: MimoTone.ok, size: 7),
                 const SizedBox(width: 8),
-                Text('网络与镜像源',
-                    style: Theme.of(context).textTheme.titleSmall),
-                const Spacer(),
-                OutlinedButton.icon(
-                  onPressed: _mirrorLoading ? null : _testMirrors,
-                  icon: _mirrorLoading
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.speed, size: 16),
-                  label: const Text('测试镜像'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                Text('当前镜像：', style: Theme.of(context).textTheme.labelMedium),
+                Expanded(
+                  child: Text(
+                    _currentMirror!,
+                    style: TextStyle(
+                      fontFamily: MimoFont.latin,
+                      fontFamilyFallback: MimoFont.fallback,
+                      fontSize: 13,
+                      color: c.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+          ],
 
-            // 当前镜像源
-            if (_currentMirror != null) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer
-                      .withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(8),
+          // Google SDK 状态
+          if (_googleReachable != null) ...[
+            Row(
+              children: [
+                MimoDot(
+                  tone: _googleReachable! ? MimoTone.ok : MimoTone.danger,
+                  size: 7,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.check,
-                        size: 16, color: colorScheme.primary),
-                    const SizedBox(width: 6),
-                    Text(
-                      '当前镜像：$_currentMirror',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurface,
-                          ),
-                    ),
-                  ],
+                const SizedBox(width: 8),
+                Text(
+                  'Google SDK 服务器：',
+                  style: Theme.of(context).textTheme.labelMedium,
                 ),
-              ),
-            ],
+                Text(
+                  _googleReachable! ? '可达' : '不可达',
+                  style: TextStyle(
+                    color: _googleReachable! ? c.green : c.live,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
 
-            // Google SDK 状态
-            if (_googleReachable != null) ...[
-              const SizedBox(height: 8),
-              Row(
+          // 镜像源列表（细线表格）
+          if (_mirrorResults.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    _googleReachable!
-                        ? Icons.check_circle_outline
-                        : Icons.cancel_outlined,
-                    size: 16,
-                    color:
-                        _googleReachable! ? Colors.green : colorScheme.error,
+                  // 表头
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 32),
+                        SizedBox(width: 60, child: MimoMicroLabel('镜像源')),
+                        const SizedBox(width: 8),
+                        SizedBox(width: 48, child: MimoMicroLabel('延迟')),
+                        const SizedBox(width: 8),
+                        Expanded(child: MimoMicroLabel('主机名')),
+                        const SizedBox(width: 48),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Google SDK 服务器：${_googleReachable! ? "可达" : "不可达"}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: _googleReachable!
-                              ? Colors.green
-                              : colorScheme.error,
-                        ),
-                  ),
+                  MimoHairline(color: c.border),
+                  // 表行
+                  for (final mr in _mirrorResults) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          MimoDot(
+                            tone: mr.reachable ? MimoTone.ok : MimoTone.danger,
+                            size: 7,
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 60,
+                            child: Text(
+                              mr.source.name,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(fontWeight: FontWeight.w500),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 48,
+                            child: Text(
+                              mr.reachable ? '${mr.latencyMs}ms' : '超时',
+                              style: TextStyle(
+                                fontFamily: MimoFont.latin,
+                                fontFamilyFallback: MimoFont.fallback,
+                                fontSize: 12,
+                                color: mr.reachable ? c.ink : c.live,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              mr.source.host,
+                              style: TextStyle(
+                                fontFamily: MimoFont.latin,
+                                fontFamilyFallback: MimoFont.fallback,
+                                fontSize: 11.5,
+                                color: c.ink3,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          // 应用按钮
+                          if (mr.reachable &&
+                              _currentMirror != mr.source.name) ...[
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: () => _applyMirror(mr.source),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('应用'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (_mirrorResults.indexOf(mr) < _mirrorResults.length - 1)
+                      MimoHairline(color: c.border),
+                  ],
                 ],
               ),
-            ],
-
-            // 镜像源列表
-            if (_mirrorResults.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              for (final mr in _mirrorResults)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    children: [
-                      // 状态指示
-                      Icon(
-                        mr.reachable
-                            ? Icons.check_circle_outline
-                            : Icons.cancel_outlined,
-                        size: 16,
-                        color: mr.reachable
-                            ? Colors.green
-                            : colorScheme.error,
-                      ),
-                      const SizedBox(width: 8),
-                      // 名称
-                      SizedBox(
-                        width: 64,
-                        child: Text(
-                          mr.source.name,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w500,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // 延迟
-                      SizedBox(
-                        width: 60,
-                        child: Text(
-                          mr.reachable ? '${mr.latencyMs}ms' : '超时',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                fontFamily: 'Consolas',
-                                color: mr.reachable
-                                    ? colorScheme.onSurfaceVariant
-                                    : colorScheme.error,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // 主机名
-                      Expanded(
-                        child: Text(
-                          mr.source.host,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                fontFamily: 'Consolas',
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      // 应用按钮
-                      if (mr.reachable &&
-                          _currentMirror != mr.source.name) ...[
-                        const SizedBox(width: 8),
-                        TextButton(
-                          onPressed: () => _applyMirror(mr.source),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text('应用'),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
