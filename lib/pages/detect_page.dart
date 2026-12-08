@@ -21,7 +21,15 @@ import 'package:androidstudiowinhelper/ui/mimo_theme.dart';
 import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
 import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
-enum _PageTab { install, storage, download, envConfig, hyperV, sdkSetup, diagnostics }
+enum _PageTab {
+  install,
+  storage,
+  download,
+  envConfig,
+  hyperV,
+  sdkSetup,
+  diagnostics,
+}
 
 /// 顶栏 tab 定义（顺序即导航顺序）
 const _navTabs = <(_PageTab, String)>[
@@ -64,15 +72,17 @@ class _DetectPageState extends State<DetectPage> {
 
     // 后台执行快速检查
     try {
-      final orchestrator = DiagnosticOrchestrator(checks: [
-        JdkCheck(),
-        SdkCheck(),
-        GradleCheck(),
-        AdbPathCheck(),
-        RuntimeCheck(),
-        NetworkCheck(),
-        CrossValidationCheck(),
-      ]);
+      final orchestrator = DiagnosticOrchestrator(
+        checks: [
+          JdkCheck(),
+          SdkCheck(),
+          GradleCheck(),
+          AdbPathCheck(),
+          RuntimeCheck(),
+          NetworkCheck(),
+          CrossValidationCheck(),
+        ],
+      );
       final results = await orchestrator.runQuickCheck();
       final map = <String, DiagnosticStatus>{};
       for (final r in results) {
@@ -197,10 +207,7 @@ class _DetectPageState extends State<DetectPage> {
     if (!_visited.contains(tab)) return const SizedBox.shrink();
     return Offstage(
       offstage: _activeTab != tab,
-      child: TickerMode(
-        enabled: _activeTab == tab,
-        child: child,
-      ),
+      child: TickerMode(enabled: _activeTab == tab, child: child),
     );
   }
 }

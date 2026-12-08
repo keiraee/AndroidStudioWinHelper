@@ -95,8 +95,7 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
       InstallerInterceptPhase.installerFinished => '验证安装',
       InstallerInterceptPhase.writingOtherXml => '写入 SDK 配置',
       InstallerInterceptPhase.waitingStudioLaunch ||
-      InstallerInterceptPhase.launchingStudio =>
-        '启动 Studio',
+      InstallerInterceptPhase.launchingStudio => '启动 Studio',
       InstallerInterceptPhase.studioRunning => 'IDE 首次配置',
       InstallerInterceptPhase.done => '完成',
       InstallerInterceptPhase.error => '失败',
@@ -119,10 +118,8 @@ class _InstallerInterceptDialogState extends State<_InstallerInterceptDialog> {
       InstallerInterceptPhase.studioRunning ||
       InstallerInterceptPhase.writingOtherXml =>
         'Android Studio 首次启动向导请在 IDE 内完成；本工具已预写 SDK 路径。',
-      InstallerInterceptPhase.done =>
-        '安装流程已完成。若 IDE 仍提示路径，请确认环境变量后重启 Studio。',
-      InstallerInterceptPhase.error =>
-        '安装未成功，请查看日志后重试。',
+      InstallerInterceptPhase.done => '安装流程已完成。若 IDE 仍提示路径，请确认环境变量后重启 Studio。',
+      InstallerInterceptPhase.error => '安装未成功，请查看日志后重试。',
       InstallerInterceptPhase.cancelled => '安装已取消。',
       _ => '',
     };

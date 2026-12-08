@@ -5,8 +5,11 @@ import 'dart:io';
 ///
 /// 后续会做独立的「配置修改」页面；现在先集中写在这里，避免各功能页各存一份。
 class AppSettings {
-  AppSettings({this.downloadDirectory, this.themeMode = 'light', Directory? configDir})
-      : _configDir = configDir;
+  AppSettings({
+    this.downloadDirectory,
+    this.themeMode = 'light',
+    Directory? configDir,
+  }) : _configDir = configDir;
 
   final Directory? _configDir;
   String? downloadDirectory;

@@ -131,11 +131,7 @@ class DownloadProgressCard extends StatelessWidget {
             if (t.eta != null)
               Text(
                 '剩余 ${FormatUtils.duration(t.eta!)}',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  color: c.ink3,
-                ),
+                style: TextStyle(fontSize: 12, height: 1.3, color: c.ink3),
               ),
           ],
         ),
@@ -288,11 +284,7 @@ class DownloadProgressCard extends StatelessWidget {
             Expanded(
               child: Text(
                 '下载失败: ${t.errorMessage}',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  color: c.live,
-                ),
+                style: TextStyle(fontSize: 12, height: 1.3, color: c.live),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -323,11 +315,7 @@ class DownloadProgressCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '自动重试已尝试 $retries 次',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.3,
-                    color: c.amber,
-                  ),
+                  style: TextStyle(fontSize: 11, height: 1.3, color: c.amber),
                 ),
               ),
             ],
@@ -367,5 +355,4 @@ class DownloadProgressCard extends StatelessWidget {
     final failed = total - completed;
     return '分片进度: $completed/$total 完成, $failed 个失败';
   }
-
 }

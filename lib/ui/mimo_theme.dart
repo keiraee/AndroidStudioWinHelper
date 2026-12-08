@@ -16,9 +16,9 @@ class MimoTheme {
     final text = _textTheme(c);
 
     OutlineInputBorder border(Color color) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
-          borderSide: BorderSide(color: color),
-        );
+      borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+      borderSide: BorderSide(color: color),
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -128,7 +128,10 @@ class MimoTheme {
         isDense: true,
         filled: true,
         fillColor: c.surface2,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 10,
+        ),
         hintStyle: text.bodySmall!.copyWith(color: c.ink3),
         labelStyle: text.labelMedium!.copyWith(color: c.ink3),
         border: border(c.border),
@@ -142,7 +145,8 @@ class MimoTheme {
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         fillColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.accent : Colors.transparent,
+          (s) =>
+              s.contains(WidgetState.selected) ? c.accent : Colors.transparent,
         ),
         checkColor: WidgetStatePropertyAll(c.bg),
         side: BorderSide(color: c.ink3),
@@ -247,28 +251,28 @@ class MimoTheme {
   }
 
   static ButtonStyle _buttonStyle(MimoColors c) => ButtonStyle(
-        elevation: const WidgetStatePropertyAll(0),
-        backgroundColor: WidgetStatePropertyAll(c.accent),
-        foregroundColor: WidgetStatePropertyAll(Colors.white),
-        visualDensity: VisualDensity.compact,
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        ),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w500,
-            fontFamily: MimoFont.latin,
-            fontFamilyFallback: MimoFont.fallback,
-          ),
-        ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
-          ),
-        ),
-      );
+    elevation: const WidgetStatePropertyAll(0),
+    backgroundColor: WidgetStatePropertyAll(c.accent),
+    foregroundColor: WidgetStatePropertyAll(Colors.white),
+    visualDensity: VisualDensity.compact,
+    padding: const WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    ),
+    minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
+    textStyle: const WidgetStatePropertyAll(
+      TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w500,
+        fontFamily: MimoFont.latin,
+        fontFamilyFallback: MimoFont.fallback,
+      ),
+    ),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+      ),
+    ),
+  );
 
   /// Material 组件里仍在用 `colorScheme.*` 的地方，也全部落到 MiMo 色板。
   static ColorScheme _scheme(MimoColors c, Brightness brightness) {
@@ -322,17 +326,16 @@ class MimoTheme {
       Color? color,
       double? height,
       double? spacing,
-    }) =>
-        TextStyle(
-          fontFamily: MimoFont.latin,
-          fontFamilyFallback: MimoFont.fallback,
-          fontSize: size,
-          fontWeight: weight,
-          color: color ?? c.ink,
-          height: height ?? 1.5,
-          letterSpacing: spacing,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        );
+    }) => TextStyle(
+      fontFamily: MimoFont.latin,
+      fontFamilyFallback: MimoFont.fallback,
+      fontSize: size,
+      fontWeight: weight,
+      color: color ?? c.ink,
+      height: height ?? 1.5,
+      letterSpacing: spacing,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
     return TextTheme(
       headlineSmall: s(18, weight: FontWeight.w600, height: 1.3),

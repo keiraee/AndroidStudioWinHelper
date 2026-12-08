@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:androidstudiowinhelper/core/emulator_check_manager.dart';
 import 'package:androidstudiowinhelper/core/hyperv_manager.dart';
@@ -326,7 +325,6 @@ class _HyperVTabState extends State<HyperVTab> {
   }
 
   Widget _buildFeatureRow(HypervFeature feature) {
-    final c = context.c;
     final tone = switch (feature.state) {
       'Enabled' => MimoTone.ok,
       'EnablePending' => MimoTone.blue,
@@ -424,14 +422,6 @@ class _HyperVTabState extends State<HyperVTab> {
     );
   }
 
-  IconData _categoryIcon(String category) => switch (category) {
-    '硬件环境' => Icons.memory,
-    '虚拟化配置' => Icons.dns_outlined,
-    '模拟器配置' => Icons.phone_android,
-    '软件环境' => Icons.apps,
-    _ => Icons.checklist,
-  };
-
   EmulatorCheckResult? _buildMergedCheckResult() {
     if (_emuCheckResult == null) return null;
 
@@ -465,8 +455,9 @@ class _HyperVTabState extends State<HyperVTab> {
 
     for (final check in _emuCheckResult!.checks) {
       if (check.name == 'virtual_machine_platform' ||
-          check.name == 'windows_sandbox')
+          check.name == 'windows_sandbox') {
         continue;
+      }
       if (check.name == 'system_ram' || check.name == 'disk_space') continue;
       merged.add(check);
     }

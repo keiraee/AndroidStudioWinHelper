@@ -236,9 +236,9 @@ class _DownloadTabState extends State<DownloadTab> {
     if (task == null || task.state != DownloadState.completed) return;
 
     if (InstallerPathInterceptor.hasActive) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已有安装路径对齐任务在运行')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已有安装路径对齐任务在运行')));
       return;
     }
 
@@ -269,9 +269,7 @@ class _DownloadTabState extends State<DownloadTab> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            '无法开始解包安装: ${PowerShellRunner.describeFailure(e)}',
-          ),
+          content: Text('无法开始解包安装: ${PowerShellRunner.describeFailure(e)}'),
         ),
       );
     }
@@ -692,7 +690,6 @@ class _DownloadTabState extends State<DownloadTab> {
     final installTag = install == null
         ? ''
         : '本机 · ${install.channel.isEmpty ? '安装' : install.channel} · ${report.installedLabel}';
-    final waiting = report.verdict == UpgradeVerdict.waitingCatalog;
 
     switch (report.verdict) {
       case UpgradeVerdict.notInstalled:
@@ -735,31 +732,27 @@ class _DownloadTabState extends State<DownloadTab> {
         meta: tappable
             ? null
             : Text(
-          subtitle,
-          style: TextStyle(
-            fontFamily: MimoFont.latin,
-            fontFamilyFallback: MimoFont.fallback,
-            fontSize: 12,
-            height: 1.3,
-            color: c.ink2,
-          ),
-        ),
+                subtitle,
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 12,
+                  height: 1.3,
+                  color: c.ink2,
+                ),
+              ),
         action: tappable
             ? InkWell(
-              onTap: () => _showUpgradeTarget(report),
-              child: Icon(Icons.arrow_forward_ios, size: 12, color: c.ink2),
-            )
+                onTap: () => _showUpgradeTarget(report),
+                child: Icon(Icons.arrow_forward_ios, size: 12, color: c.ink2),
+              )
             : null,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: tappable
             ? Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.5,
-                color: c.ink2,
-              ),
-            )
+                subtitle,
+                style: TextStyle(fontSize: 12, height: 1.5, color: c.ink2),
+              )
             : null,
       ),
     );
@@ -953,7 +946,6 @@ class _LatencyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
     final bars = result?.signalBars ?? 0;
     final MimoTone? tone;
     final String text;

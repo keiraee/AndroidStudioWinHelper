@@ -45,5 +45,13 @@ subprocess.run(
 )
 
 kb = lambda p: p.stat().st_size // 1024  # noqa: E731
+
+# 自检：子集必须真的含有 UI 里出现的字，否则界面上会看到方块
+from fontTools.ttLib import TTFont  # noqa: E402
+
+cmap = TTFont(OUTPUT).getBestCmap()
+missing = sorted({c for c in chars if c.strip() and ord(c) not in cmap})
+assert not missing, f"子集缺字: {''.join(missing[:40])}"
+
 print(f"{len(chars)} 个字符 -> {OUTPUT.relative_to(ROOT)} {kb(OUTPUT)} KB "
       f"(原始 {kb(SOURCE)} KB)")

@@ -104,9 +104,7 @@ class _StorageTabState extends State<StorageTab> {
 
   Widget _buildResult() {
     if (_result == null && !_loading) {
-      return const EmptyPanel(
-        hint: '点击右上角「开始扫描」分析磁盘占用情况',
-      );
+      return const EmptyPanel(hint: '点击右上角「开始扫描」分析磁盘占用情况');
     }
 
     if (_result == null) return const SizedBox.shrink();
@@ -152,7 +150,6 @@ class _StorageEntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final textTheme = Theme.of(context).textTheme;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -172,6 +169,9 @@ class _StorageEntryTile extends StatelessWidget {
             color: entry.exists ? c.ink : c.ink3,
           ),
         ),
+        footer: entry.path.isEmpty || !Directory(entry.path).existsSync()
+            ? null
+            : _buildFooter(context, entry),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: SelectableText(
@@ -185,9 +185,6 @@ class _StorageEntryTile extends StatelessWidget {
             ),
           ),
         ),
-        footer: entry.path.isEmpty || !Directory(entry.path).existsSync()
-            ? null
-            : _buildFooter(context, entry),
       ),
     );
   }
@@ -240,11 +237,9 @@ class _StorageEntryTile extends StatelessWidget {
                   ),
                   SizedBox(
                     width: _actionWidth,
-                    child: sub.path.isNotEmpty &&
-                            Directory(sub.path).existsSync()
-                        ? FolderButton(
-                            onTap: () => openInExplorer(sub.path),
-                          )
+                    child:
+                        sub.path.isNotEmpty && Directory(sub.path).existsSync()
+                        ? FolderButton(onTap: () => openInExplorer(sub.path))
                         : null,
                   ),
                 ],
@@ -253,26 +248,5 @@ class _StorageEntryTile extends StatelessWidget {
         ],
       ],
     );
-  }
-}
-
-class _CategoryIcon extends StatelessWidget {
-  const _CategoryIcon({required this.category});
-
-  final String category;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = switch (category) {
-      'config' => Icons.settings_outlined,
-      'cache' => Icons.storage_outlined,
-      'log' => Icons.article_outlined,
-      'android' => Icons.android,
-      'gradle' => Icons.build_outlined,
-      'sdk' => Icons.developer_mode,
-      _ => Icons.folder_outlined,
-    };
-
-    return Icon(icon, color: Theme.of(context).colorScheme.primary);
   }
 }

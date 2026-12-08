@@ -108,13 +108,13 @@ class MimoTokens extends ThemeExtension<MimoTokens> {
   final MimoColors colors;
 
   Color tone(MimoTone t) => switch (t) {
-        MimoTone.ok => colors.green,
-        MimoTone.danger => colors.live,
-        MimoTone.warn => colors.amber,
-        MimoTone.blue => colors.accent,
-        MimoTone.orange => colors.orange,
-        MimoTone.muted => colors.baseline,
-      };
+    MimoTone.ok => colors.green,
+    MimoTone.danger => colors.live,
+    MimoTone.warn => colors.amber,
+    MimoTone.blue => colors.accent,
+    MimoTone.orange => colors.orange,
+    MimoTone.muted => colors.baseline,
+  };
 
   @override
   MimoTokens copyWith({MimoColors? colors}) =>

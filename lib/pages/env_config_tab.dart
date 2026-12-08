@@ -58,7 +58,8 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
     super.dispose();
   }
 
-  void _log(String message) => LogManager.instance.write('EnvConfigTab', message);
+  void _log(String message) =>
+      LogManager.instance.write('EnvConfigTab', message);
 
   Future<void> _loadConfig() async {
     setState(() {
@@ -115,7 +116,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
 
   /// 统计目录内容，最多扫 1.5 秒，避免大 SDK 目录卡住 UI。
   _DirProbe _probeDirectory(String path) {
-    if (path.isEmpty) return const _DirProbe(files: 0, bytes: 0, truncated: false);
+    if (path.isEmpty) {
+      return const _DirProbe(files: 0, bytes: 0, truncated: false);
+    }
     final dir = Directory(path);
     if (!dir.existsSync()) {
       return const _DirProbe(files: 0, bytes: 0, truncated: false);
@@ -187,11 +190,13 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
             const SizedBox(height: 6),
             SelectableText(
               oldValue,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
             ),
-            Text('$approx${probe.files} 个文件 · $approx${_formatBytes(probe.bytes)}'),
+            Text(
+              '$approx${probe.files} 个文件 · $approx${_formatBytes(probe.bytes)}',
+            ),
             const SizedBox(height: 12),
             const Text(
               '只改环境变量的话，这些内容不会跟着走：SDK 组件、AVD、'
@@ -201,9 +206,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
             const SizedBox(height: 12),
             Text(
               '目标目录：$newValue',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
             ),
           ],
         ),
@@ -213,7 +218,8 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, _MigrationChoice.keepInPlace),
+            onPressed: () =>
+                Navigator.pop(context, _MigrationChoice.keepInPlace),
             child: const Text('仅改变量，不迁移'),
           ),
           FilledButton(
@@ -247,15 +253,15 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
               if (oldValue.isNotEmpty)
                 SelectableText(
                   '原值：$oldValue',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
                 ),
               SelectableText(
                 '新值：$newValue',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
               ),
               if (willMove) ...[
                 const SizedBox(height: 10),
@@ -268,15 +274,15 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                   SelectableText(
                     '  − $p',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 for (final p in appendPath)
                   SelectableText(
                     '  + $p',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
               ],
               const SizedBox(height: 12),
@@ -313,9 +319,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
 
     final oldValue = item.currentValue.trim();
     if (_samePath(newValue, oldValue)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('值未发生变化')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('值未发生变化')));
       return;
     }
 
@@ -460,9 +466,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
       );
       if (!mounted) return;
       if (result.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已清除 ${item.variable}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('已清除 ${item.variable}')));
         await _loadConfig();
       } else {
         setState(() => _error = '清除失败：${result.error}');
@@ -492,9 +498,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
     }
 
     if (fills.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('输入框里已经是推荐配置')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('输入框里已经是推荐配置')));
       return;
     }
 
@@ -611,9 +617,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
     }
 
     if (changes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('没有修改，无需应用')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('没有修改，无需应用')));
       return;
     }
 
@@ -694,11 +700,10 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: migrate,
-                    onChanged: (v) => setDialogState(() => migrate = v ?? false),
+                    onChanged: (v) =>
+                        setDialogState(() => migrate = v ?? false),
                     title: const Text('把旧目录内容迁移到新目录（推荐）'),
-                    subtitle: const Text(
-                      '不勾选则只改变量，旧数据留在原地，工具会在新路径重新下载。',
-                    ),
+                    subtitle: const Text('不勾选则只改变量，旧数据留在原地，工具会在新路径重新下载。'),
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -841,9 +846,9 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
       if (result.success) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.error.isNotEmpty
-                ? result.error
-                : '已将 $path 追加到系统 PATH'),
+            content: Text(
+              result.error.isNotEmpty ? result.error : '已将 $path 追加到系统 PATH',
+            ),
             backgroundColor: result.error.isNotEmpty
                 ? Theme.of(context).colorScheme.tertiaryContainer
                 : Theme.of(context).colorScheme.primaryContainer,
@@ -951,9 +956,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
 
   Widget _buildResult() {
     if (_result == null && !_loading) {
-      return const EmptyPanel(
-        hint: '点击右上角「检测环境」查看当前环境变量配置',
-      );
+      return const EmptyPanel(hint: '点击右上角「检测环境」查看当前环境变量配置');
     }
 
     if (_result == null) return const SizedBox.shrink();
@@ -968,10 +971,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
     return ListView(
       children: [
         if (core.isNotEmpty)
-          _groupTitle(
-            '推荐变量',
-            subtitle: '与安装向导写入的口径一致，建议同一套 Android 根目录',
-          ),
+          _groupTitle('推荐变量', subtitle: '与安装向导写入的口径一致，建议同一套 Android 根目录'),
         for (final item in core)
           _EnvPathCard(
             item: item,
@@ -983,10 +983,7 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
             onUseDefault: () => _useDefaultFor(item),
           ),
         if (others.isNotEmpty)
-          _groupTitle(
-            '其他相关变量',
-            subtitle: '系统里检测到的安卓/Java 相关变量，按需调整',
-          ),
+          _groupTitle('其他相关变量', subtitle: '系统里检测到的安卓/Java 相关变量，按需调整'),
         for (final item in others)
           _EnvPathCard(
             item: item,
@@ -1022,9 +1019,11 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.alt_route_outlined,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.primary),
+                      Icon(
+                        Icons.alt_route_outlined,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'PATH 中的 SDK 子目录',
@@ -1036,8 +1035,8 @@ class _EnvConfigTabState extends State<EnvConfigTab> {
                   Text(
                     '修改 ANDROID_HOME 时，这里已在 PATH 的条目会自动跟着改到新路径。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   for (final entry in pathEntries)
@@ -1104,7 +1103,8 @@ class _EnvPathCard extends StatelessWidget {
 
   IconData _varIcon() {
     if (item.deprecated) return Icons.warning_amber_outlined;
-    if (item.variable.contains('SDK') || item.variable.contains('ANDROID_HOME')) {
+    if (item.variable.contains('SDK') ||
+        item.variable.contains('ANDROID_HOME')) {
       return Icons.phone_android;
     }
     if (item.variable.contains('GRADLE')) {
@@ -1212,7 +1212,9 @@ class _EnvPathCard extends StatelessWidget {
           if (onClear == null && controller != null) ...[
             TextField(
               controller: controller,
-              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 labelText: '新路径',
@@ -1255,7 +1257,6 @@ class _EnvPathCard extends StatelessWidget {
   }
 }
 
-
 class _PathEntryTile extends StatelessWidget {
   const _PathEntryTile({
     required this.entry,
@@ -1288,11 +1289,7 @@ class _PathEntryTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          MimoChip(
-            label: _statusLabel(),
-            tone: _statusTone(),
-            selected: false,
-          ),
+          MimoChip(label: _statusLabel(), tone: _statusTone(), selected: false),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1307,7 +1304,6 @@ class _PathEntryTile extends StatelessWidget {
                       color: c.ink3,
                     ),
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
               ],
             ),

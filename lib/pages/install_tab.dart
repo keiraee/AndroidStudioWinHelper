@@ -194,10 +194,7 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10, top: 4),
       child: Row(
         children: [
-          MimoDot(
-            tone: emphasize ? MimoTone.danger : MimoTone.ok,
-            size: 8,
-          ),
+          MimoDot(tone: emphasize ? MimoTone.danger : MimoTone.ok, size: 8),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -211,9 +208,9 @@ class _SectionLabel extends StatelessWidget {
                 ),
                 Text(
                   subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: c.ink2,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: c.ink2),
                 ),
               ],
             ),
@@ -250,7 +247,6 @@ class _InstallCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
     final sources = install.source
         .split('；')
         .where((s) => s.trim().isNotEmpty)
@@ -259,7 +255,8 @@ class _InstallCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: MimoPanel(
-        title: '[$index] ${install.name.isEmpty ? 'Android Studio' : install.name}',
+        title:
+            '[$index] ${install.name.isEmpty ? 'Android Studio' : install.name}',
         dot: isSelected ? MimoTone.blue : null,
         action: _androidHomeActive
             ? MimoChip(
@@ -334,7 +331,9 @@ class _ResidueCard extends StatelessWidget {
           children: [
             Text(
               residue.reason,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 10),
             if (residue.path.isNotEmpty)
@@ -373,7 +372,6 @@ class _SourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
     if (_isRunning) {
       return MimoChip(
         label: label,

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:androidstudiowinhelper/core/diagnostics/checks/adb_path_check.dart';
 import 'package:androidstudiowinhelper/core/diagnostics/checks/cross_validation_check.dart';
@@ -236,8 +235,6 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
-
     final errorResults = _results
         .where((r) => r.status == DiagnosticStatus.error)
         .toList();
@@ -363,7 +360,6 @@ class _DiagnosticsTabState extends State<DiagnosticsTab> {
     required int count,
     required MimoTone tone,
   }) {
-    final c = context.c;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(

@@ -171,9 +171,9 @@ class _SdkSetupTabState extends State<SdkSetupTab> {
                     const SizedBox(height: 10),
                     SelectableText(
                       _message,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.c.ink2,
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: context.c.ink2),
                     ),
                   ],
                 ),
@@ -274,9 +274,7 @@ class _SdkSetupTabState extends State<SdkSetupTab> {
         title: 'SDK 路径',
         dot: status.hasJava ? MimoTone.ok : MimoTone.danger,
         strip: MimoKvStrip(
-          items: [
-            MimoKv(label: '已安装', value: status.hasJava ? '是' : '否'),
-          ],
+          items: [MimoKv(label: '已安装', value: status.hasJava ? '是' : '否')],
         ),
         footer: SelectableText(
           status.sdkDir,
@@ -489,7 +487,6 @@ class _PackageCategoryCard extends StatelessWidget {
                           fontSize: 12,
                           color: isInstalled ? c.green : c.ink,
                         ),
-                        softWrap: true,
                       ),
                     ),
                   ],

@@ -49,6 +49,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
   String _busyMessage = '';
   String? _error;
   String? _selectedLetter;
+
   /// 自定义安装前缀，例如 `D:\ProgramSpace`；null 表示 `{盘符}:\Android`。
   String? _customInstallBase;
   List<InstallDriveInfo> _drives = const [];
@@ -118,12 +119,15 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
   }
 
   void _inferFromInstallHome(String? installHome) {
-    if (installHome == null || installHome.length < 2 || installHome[1] != ':') {
+    if (installHome == null ||
+        installHome.length < 2 ||
+        installHome[1] != ':') {
       return;
     }
     _selectedLetter = installHome[0].toUpperCase();
-    _customInstallBase =
-        InstallEnvDefaults.customInstallBaseFromInstallHome(installHome);
+    _customInstallBase = InstallEnvDefaults.customInstallBaseFromInstallHome(
+      installHome,
+    );
   }
 
   String _androidRootForCurrentSelection() {
@@ -323,9 +327,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
               for (final drive in _drives)
                 ListTile(
                   title: Text('${drive.letter}:  ${drive.kind}'),
-                  subtitle: Text(
-                    '可用 ${FormatUtils.bytes(drive.freeBytes)}',
-                  ),
+                  subtitle: Text('可用 ${FormatUtils.bytes(drive.freeBytes)}'),
                   onTap: () => Navigator.pop(ctx, drive.letter),
                 ),
             ],
@@ -364,7 +366,9 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
     });
     try {
       final root = _androidRootForCurrentSelection();
-      _log('选盘下一步: drive=$_selectedLetter customBase=$_customInstallBase root=$root');
+      _log(
+        '选盘下一步: drive=$_selectedLetter customBase=$_customInstallBase root=$root',
+      );
       final preflight = _preflightWritableRoot(root);
       if (!mounted) return;
       if (preflight != null) {
@@ -408,9 +412,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '下列系统环境变量已存在且值不同。继续将覆盖原有配置，是否继续？',
-                ),
+                const Text('下列系统环境变量已存在且值不同。继续将覆盖原有配置，是否继续？'),
                 const SizedBox(height: 12),
                 for (final entry in conflicts.entries) ...[
                   Text(
@@ -421,16 +423,16 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
                   Text(
                     '当前：${entry.value.old}',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '将改为：${entry.value.newVal}',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -480,8 +482,8 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
                     child: SelectableText(
                       '${entry.key}\n${entry.value}',
                       style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w500,
-                          ),
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 if (appendPath.isNotEmpty) ...[
@@ -497,8 +499,8 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
                       child: SelectableText(
                         entry,
                         style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w500,
-                            ),
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                 ],
@@ -536,7 +538,9 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
       _error = null;
     });
     try {
-      final machine = await widget.envManager.readMachineVariablesFast(_pathKeys);
+      final machine = await widget.envManager.readMachineVariablesFast(
+        _pathKeys,
+      );
       if (!mounted) return;
       _existingMachinePaths
         ..clear()
@@ -637,7 +641,9 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
     }
 
     setState(() {
-      _customInstallBase = InstallEnvDefaults.normalizeCustomInstallBase(picked);
+      _customInstallBase = InstallEnvDefaults.normalizeCustomInstallBase(
+        picked,
+      );
       _error = null;
     });
     _log('用户选择自定义安装前缀: $_customInstallBase');
@@ -803,10 +809,7 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
             ),
           if (letter != null) ...[
             const Divider(height: 24),
-            Text(
-              '安装根目录',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            Text('安装根目录', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 6),
             Text(
               _customInstallBase == null
@@ -834,19 +837,16 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
               ],
             ),
             const SizedBox(height: 12),
-            Text(
-              '路径预览',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
+            Text('路径预览', style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 6),
             for (final key in _pathKeys)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: SelectableText(
                   '$key\n${previewPaths[key] ?? ''}',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w500),
                 ),
               ),
           ],
@@ -856,8 +856,6 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
   }
 
   Widget _buildPathStep() {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     return ListView(
       shrinkWrap: true,
       children: [
@@ -870,7 +868,11 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lock_outline, size: 18, color: context.mimo.tone(MimoTone.blue)),
+                Icon(
+                  Icons.lock_outline,
+                  size: 18,
+                  color: context.mimo.tone(MimoTone.blue),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -901,8 +903,8 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
                   child: Text(
                     InstallEnvDefaults.pathRecommendHint,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
@@ -944,9 +946,9 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
           const SizedBox(height: 4),
           Text(
             InstallEnvDefaults.descriptions[key] ?? '',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.c.ink2,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.c.ink2),
           ),
           const SizedBox(height: 2),
           MimoMicroLabel(key),
@@ -958,13 +960,19 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
                   controller: _controllers[key],
                   enabled: !_busy && !_isFieldLocked(key),
                   readOnly: _isFieldLocked(key),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
                   decoration: InputDecoration(
                     border: const OutlineInputBorder(),
                     isDense: true,
                     hintText: '目录路径',
                     suffixIcon: _isFieldLocked(key)
-                        ? Icon(Icons.lock_outline, size: 16, color: context.c.ink3)
+                        ? Icon(
+                            Icons.lock_outline,
+                            size: 16,
+                            color: context.c.ink3,
+                          )
                         : null,
                   ),
                 ),
@@ -987,9 +995,9 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
           const SizedBox(height: 4),
           Text(
             InstallEnvDefaults.pathAppendHint,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.c.ink2,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.c.ink2),
           ),
           const SizedBox(height: 8),
           for (final entry in InstallEnvDefaults.pathEntriesForAndroidHome(
@@ -999,13 +1007,14 @@ class _InstallEnvWizardDialogState extends State<InstallEnvWizardDialog> {
               padding: const EdgeInsets.only(bottom: 4),
               child: SelectableText(
                 entry,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
           const SizedBox(height: 8),
         ],
       ],
     );
+  }
 }

@@ -111,7 +111,9 @@ class MimoChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
             child: body,
           );
-    return tooltip == null ? tappable : Tooltip(message: tooltip!, child: tappable);
+    return tooltip == null
+        ? tappable
+        : Tooltip(message: tooltip!, child: tappable);
   }
 }
 
@@ -149,8 +151,10 @@ class MimoSeg<T> extends StatelessWidget {
                 return InkWell(
                   onTap: () => onChanged(options[i].value),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: active ? c.ink : c.surface,
                       border: i == options.length - 1
@@ -164,8 +168,7 @@ class MimoSeg<T> extends StatelessWidget {
                         fontFamilyFallback: MimoFont.fallback,
                         fontSize: 12,
                         height: 1.3,
-                        fontWeight:
-                            active ? FontWeight.w500 : FontWeight.w400,
+                        fontWeight: active ? FontWeight.w500 : FontWeight.w400,
                         color: active ? c.bg : c.ink2,
                       ),
                     ),
@@ -183,7 +186,7 @@ class MimoSeg<T> extends StatelessWidget {
 class MimoPanel extends StatelessWidget {
   const MimoPanel({
     super.key,
-    required this.child,
+    this.child,
     this.title,
     this.dot,
     this.meta,
@@ -193,7 +196,7 @@ class MimoPanel extends StatelessWidget {
     this.tint,
   });
 
-  final Widget child;
+  final Widget? child;
   final String? title;
   final MimoTone? dot;
   final Widget? meta;
@@ -236,17 +239,14 @@ class MimoPanel extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
-                  if (meta != null) ...[
-                    const SizedBox(width: 10),
-                    meta!,
-                  ],
+                  if (meta != null) ...[const SizedBox(width: 10), meta!],
                   const Spacer(),
                   ?action,
                 ],
               ),
             ),
           if (hasHeader) Divider(height: 1, color: c.border),
-          Padding(padding: padding, child: child),
+          if (child != null) Padding(padding: padding, child: child!),
           if (footer != null) ...[
             Divider(height: 1, color: c.border),
             Container(
@@ -339,7 +339,10 @@ class MimoKvStrip extends StatelessWidget {
               const SizedBox(width: 2),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
                 child: items[i],
               ),
             ),

@@ -45,9 +45,7 @@ class SectionHeader extends StatelessWidget {
         Text(title, style: Theme.of(context).textTheme.titleSmall),
         if (trailing != null) ...[
           const SizedBox(width: 10),
-          Flexible(
-            child: MimoMicroLabel(trailing!, color: c.ink3),
-          ),
+          Flexible(child: MimoMicroLabel(trailing!, color: c.ink3)),
         ],
         const Spacer(),
         action,
@@ -107,9 +105,9 @@ class ProgressPanel extends StatelessWidget {
         status: Text(
           done ? '已完成' : '进行中',
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: done ? c.green : c.accent,
-                fontWeight: FontWeight.w600,
-              ),
+            color: done ? c.green : c.accent,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         strip: null,
         action: Text(
@@ -147,7 +145,12 @@ class ProgressPanel extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Text(progress.message, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: c.ink2)),
+            Text(
+              progress.message,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: c.ink2),
+            ),
           ],
         ),
       ),
@@ -183,7 +186,8 @@ class EmptyPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            icon ?? (showAction ? Icons.download_outlined : Icons.travel_explore),
+            icon ??
+                (showAction ? Icons.download_outlined : Icons.travel_explore),
             size: 34,
             color: c.ink3,
           ),
@@ -239,7 +243,9 @@ class ErrorPanel extends StatelessWidget {
             Expanded(
               child: SelectableText(
                 message,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: c.ink),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: c.ink),
               ),
             ),
           ],
@@ -285,7 +291,9 @@ class WarningPanel extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
                   msg,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: c.ink2),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: c.ink2),
                 ),
               ),
           ],
@@ -347,10 +355,7 @@ class InfoChipRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 56,
-            child: MimoMicroLabel(label),
-          ),
+          SizedBox(width: 56, child: MimoMicroLabel(label)),
           const SizedBox(width: 8),
           Flexible(
             child: SelectableText(
@@ -391,10 +396,9 @@ class InfoRow extends StatelessWidget {
           const SizedBox(height: 2),
           SelectableText(
             value,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.c.ink,
-                  fontSize: 12,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.c.ink, fontSize: 12),
           ),
         ],
       ),
