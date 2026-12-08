@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:androidstudiowinhelper/core/format_utils.dart';
 import 'package:androidstudiowinhelper/core/models/download_task.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 enum DownloadAction { start, pause, resume, cancel, open, install, copy }
 
@@ -53,15 +55,13 @@ class DownloadProgressCard extends StatelessWidget {
             onPressed: () => onAction(DownloadAction.copy),
             icon: const Icon(Icons.copy, size: 16),
             label: const Text('复制下载链接'),
-            style: OutlinedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-            ),
           ),
       ],
     );
   }
 
   Widget _buildConnecting(BuildContext context) {
+    final c = context.c;
     return Row(
       children: [
         const SizedBox(
@@ -72,7 +72,13 @@ class DownloadProgressCard extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           '连接中…',
-          style: Theme.of(context).textTheme.bodySmall,
+          style: TextStyle(
+            fontFamily: MimoFont.latin,
+            fontFamilyFallback: MimoFont.fallback,
+            fontSize: 12,
+            height: 1.3,
+            color: c.ink2,
+          ),
         ),
       ],
     );
@@ -80,46 +86,55 @@ class DownloadProgressCard extends StatelessWidget {
 
   Widget _buildDownloading(BuildContext context) {
     final t = task!;
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final c = context.c;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(2),
           child: LinearProgressIndicator(
             value: t.percent,
-            minHeight: 6,
-            backgroundColor: colorScheme.surfaceContainerHighest,
+            minHeight: 4,
+            backgroundColor: c.surface3,
           ),
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            Text(
-              '${t.percentInt}%  ${FormatUtils.bytes(t.downloadedBytes)} / ${FormatUtils.bytes(t.totalBytes)}',
-              style: textTheme.bodySmall?.copyWith(
-                fontFamily: 'Consolas',
-                fontSize: 12,
+            Flexible(
+              child: Text(
+                '${t.percentInt}%  ${FormatUtils.bytes(t.downloadedBytes)} / ${FormatUtils.bytes(t.totalBytes)}',
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
+                  fontSize: 12,
+                  height: 1.3,
+                  color: c.ink2,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             if (t.speedBytesPerSec > 0)
               Text(
                 '${FormatUtils.speed(t.speedBytesPerSec)}  ',
-                style: textTheme.bodySmall?.copyWith(
-                  fontFamily: 'Consolas',
+                style: TextStyle(
+                  fontFamily: MimoFont.latin,
+                  fontFamilyFallback: MimoFont.fallback,
                   fontSize: 12,
-                  color: colorScheme.onSurfaceVariant,
+                  height: 1.3,
+                  color: c.ink3,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             if (t.eta != null)
               Text(
                 '剩余 ${FormatUtils.duration(t.eta!)}',
-                style: textTheme.bodySmall?.copyWith(
+                style: TextStyle(
                   fontSize: 12,
-                  color: colorScheme.onSurfaceVariant,
+                  height: 1.3,
+                  color: c.ink3,
                 ),
               ),
           ],
@@ -127,7 +142,7 @@ class DownloadProgressCard extends StatelessWidget {
         // 分片与重试信息
         if (t.totalChunks != null && t.totalChunks! > 1) ...[
           const SizedBox(height: 4),
-          _buildChunkRetryLine(context, colorScheme, textTheme),
+          _buildChunkRetryLine(context),
         ],
         const SizedBox(height: 8),
         Row(
@@ -136,17 +151,10 @@ class DownloadProgressCard extends StatelessWidget {
               onPressed: () => onAction(DownloadAction.pause),
               icon: const Icon(Icons.pause, size: 16),
               label: const Text('暂停'),
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-              ),
             ),
             const SizedBox(width: 8),
             TextButton(
               onPressed: () => onAction(DownloadAction.cancel),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: colorScheme.error,
-              ),
               child: const Text('取消'),
             ),
           ],
@@ -156,12 +164,9 @@ class DownloadProgressCard extends StatelessWidget {
   }
 
   /// 构建分片/重试状态行。
-  Widget _buildChunkRetryLine(
-    BuildContext context,
-    ColorScheme colorScheme,
-    TextTheme textTheme,
-  ) {
+  Widget _buildChunkRetryLine(BuildContext context) {
     final t = task!;
+    final c = context.c;
     final completed = t.completedChunks ?? 0;
     final total = t.totalChunks ?? 0;
     final retries = t.totalRetryCount ?? 0;
@@ -174,37 +179,41 @@ class DownloadProgressCard extends StatelessWidget {
 
     return Text(
       parts.join(' · '),
-      style: textTheme.bodySmall?.copyWith(
+      style: TextStyle(
+        fontFamily: MimoFont.latin,
+        fontFamilyFallback: MimoFont.fallback,
         fontSize: 11,
-        color: retries > 0
-            ? colorScheme.tertiary
-            : colorScheme.onSurfaceVariant,
+        height: 1.3,
+        color: retries > 0 ? c.amber : c.ink3,
       ),
     );
   }
 
   Widget _buildPaused(BuildContext context) {
     final t = task!;
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final c = context.c;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(2),
           child: LinearProgressIndicator(
             value: t.percent,
-            minHeight: 6,
-            backgroundColor: colorScheme.surfaceContainerHighest,
+            minHeight: 4,
+            backgroundColor: c.surface3,
           ),
         ),
         const SizedBox(height: 8),
         Text(
           '已暂停  ${t.percentInt}%  ${FormatUtils.bytes(t.downloadedBytes)} / ${FormatUtils.bytes(t.totalBytes)}',
-          style: textTheme.bodySmall?.copyWith(
-            fontFamily: 'Consolas',
+          style: TextStyle(
+            fontFamily: MimoFont.latin,
+            fontFamilyFallback: MimoFont.fallback,
             fontSize: 12,
+            height: 1.3,
+            color: c.ink2,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         const SizedBox(height: 8),
@@ -214,17 +223,10 @@ class DownloadProgressCard extends StatelessWidget {
               onPressed: () => onAction(DownloadAction.resume),
               icon: const Icon(Icons.play_arrow, size: 16),
               label: const Text('继续'),
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-              ),
             ),
             const SizedBox(width: 8),
             TextButton(
               onPressed: () => onAction(DownloadAction.cancel),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: colorScheme.error,
-              ),
               child: const Text('取消'),
             ),
           ],
@@ -234,34 +236,33 @@ class DownloadProgressCard extends StatelessWidget {
   }
 
   Widget _buildCompleted(BuildContext context, ColorScheme colorScheme) {
+    final c = context.c;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Icon(Icons.check_circle, size: 18, color: Colors.green),
+        MimoDot(tone: MimoTone.ok),
         Text(
           '下载完成',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.green,
-                fontWeight: FontWeight.w600,
-              ),
+          style: TextStyle(
+            fontFamily: MimoFont.latin,
+            fontFamilyFallback: MimoFont.fallback,
+            fontSize: 12,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+            color: c.green,
+          ),
         ),
         FilledButton.icon(
           onPressed: () => onAction(DownloadAction.install),
           icon: const Icon(Icons.play_arrow, size: 16),
           label: const Text('运行安装程序'),
-          style: FilledButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-          ),
         ),
         OutlinedButton.icon(
           onPressed: () => onAction(DownloadAction.open),
           icon: const Icon(Icons.folder_open, size: 16),
           label: const Text('打开文件'),
-          style: OutlinedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-          ),
         ),
       ],
     );
@@ -273,6 +274,7 @@ class DownloadProgressCard extends StatelessWidget {
     TextTheme textTheme,
   ) {
     final t = task!;
+    final c = context.c;
     final hasChunkInfo = t.totalChunks != null && t.totalChunks! > 1;
     final retries = t.totalRetryCount ?? 0;
 
@@ -281,13 +283,15 @@ class DownloadProgressCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(Icons.error_outline, size: 16, color: colorScheme.error),
+            Icon(Icons.error_outline, size: 16, color: c.live),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 '下载失败: ${t.errorMessage}',
-                style: textTheme.bodySmall?.copyWith(
-                  color: colorScheme.error,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.3,
+                  color: c.live,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -300,9 +304,12 @@ class DownloadProgressCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             _buildErrorChunkDetail(t),
-            style: textTheme.bodySmall?.copyWith(
+            style: TextStyle(
+              fontFamily: MimoFont.latin,
+              fontFamilyFallback: MimoFont.fallback,
               fontSize: 11,
-              color: colorScheme.onSurfaceVariant,
+              height: 1.3,
+              color: c.ink3,
             ),
           ),
         ],
@@ -311,15 +318,15 @@ class DownloadProgressCard extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              Icon(Icons.warning_amber_rounded,
-                  size: 14, color: colorScheme.tertiary),
+              Icon(Icons.warning_amber_rounded, size: 14, color: c.amber),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   '自动重试已尝试 $retries 次',
-                  style: textTheme.bodySmall?.copyWith(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: colorScheme.tertiary,
+                    height: 1.3,
+                    color: c.amber,
                   ),
                 ),
               ),
@@ -333,9 +340,6 @@ class DownloadProgressCard extends StatelessWidget {
               onPressed: () => onAction(DownloadAction.resume),
               icon: const Icon(Icons.refresh, size: 16),
               label: const Text('重试'),
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-              ),
             ),
             if (showCopyLink) ...[
               const SizedBox(width: 8),
@@ -343,18 +347,11 @@ class DownloadProgressCard extends StatelessWidget {
                 onPressed: () => onAction(DownloadAction.copy),
                 icon: const Icon(Icons.copy, size: 16),
                 label: const Text('复制下载链接'),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
               ),
             ],
             const SizedBox(width: 8),
             TextButton(
               onPressed: () => onAction(DownloadAction.cancel),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: colorScheme.error,
-              ),
               child: const Text('取消'),
             ),
           ],

@@ -30,6 +30,8 @@ import 'package:androidstudiowinhelper/core/seven_zip_locator.dart';
 import 'package:androidstudiowinhelper/pages/install_env_wizard.dart';
 import 'package:androidstudiowinhelper/pages/installer_intercept_panel.dart';
 import 'package:androidstudiowinhelper/pages/shared_widgets.dart';
+import 'package:androidstudiowinhelper/ui/mimo_tokens.dart';
+import 'package:androidstudiowinhelper/ui/mimo_widgets.dart';
 
 class DownloadTab extends StatefulWidget {
   const DownloadTab({super.key});
@@ -595,112 +597,45 @@ class _DownloadTabState extends State<DownloadTab> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: _filterDropdown<String>(
-              label: '渠道',
-              value: channelValue,
-              items: [
-                const DropdownMenuItem(value: '', child: Text('全部')),
-                for (final ch in channels)
-                  DropdownMenuItem(
-                    value: ch,
-                    child: Text(channelDisplayName(ch)),
-                  ),
-              ],
-              onChanged: (value) => setState(() {
-                _pane = _DownloadPane.catalog;
-                _selectedChannel = (value == null || value.isEmpty)
-                    ? null
-                    : value;
-                _showHistory = false;
-              }),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _filterDropdown<int>(
-              label: '年份',
-              value: yearValue ?? -1,
-              items: [
-                const DropdownMenuItem(value: -1, child: Text('全部年份')),
-                for (final year in years)
-                  DropdownMenuItem(value: year, child: Text('$year')),
-              ],
-              onChanged: (value) => setState(() {
-                _pane = _DownloadPane.catalog;
-                _selectedYear = (value == null || value < 0) ? null : value;
-                _showHistory = false;
-              }),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _filterDropdown<_DownloadPane>(
-              label: '页面',
-              value: _pane,
-              items: const [
-                DropdownMenuItem(
-                  value: _DownloadPane.catalog,
-                  child: Text('版本列表'),
-                ),
-                DropdownMenuItem(
-                  value: _DownloadPane.downloading,
-                  child: Text('下载中'),
-                ),
-                DropdownMenuItem(
-                  value: _DownloadPane.completed,
-                  child: Text('已完成'),
-                ),
-              ],
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() => _pane = value);
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _filterDropdown<T>({
-    required String label,
-    required T value,
-    required List<DropdownMenuItem<T>> items,
-    required ValueChanged<T?> onChanged,
-  }) {
-    final selected = items.where((item) => item.value == value).firstOrNull;
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        border: const OutlineInputBorder(),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      ),
-      child: PopupMenuButton<T>(
-        tooltip: '',
-        initialValue: value,
-        padding: EdgeInsets.zero,
-        onSelected: onChanged,
-        itemBuilder: (context) => [
-          for (final item in items)
-            PopupMenuItem<T>(value: item.value, child: item.child),
-        ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            Expanded(
-              child: DefaultTextStyle.merge(
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                child: selected?.child ?? const SizedBox.shrink(),
-              ),
+            MimoSeg<String>(
+              options: [
+                (value: '', label: '全部'),
+                for (final ch in channels)
+                  (value: ch, label: channelDisplayName(ch)),
+              ],
+              value: channelValue,
+              onChanged: (value) => setState(() {
+                _pane = _DownloadPane.catalog;
+                _selectedChannel = (value.isEmpty) ? null : value;
+                _showHistory = false;
+              }),
             ),
-            Icon(
-              Icons.arrow_drop_down,
-              size: 20,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            const SizedBox(width: 12),
+            MimoSeg<int?>(
+              options: [
+                (value: null, label: '全部年份'),
+                for (final year in years) (value: year, label: '$year'),
+              ],
+              value: yearValue,
+              onChanged: (value) => setState(() {
+                _pane = _DownloadPane.catalog;
+                _selectedYear = value;
+                _showHistory = false;
+              }),
+            ),
+            const SizedBox(width: 12),
+            MimoSeg<_DownloadPane>(
+              options: const [
+                (value: _DownloadPane.catalog, label: '版本列表'),
+                (value: _DownloadPane.downloading, label: '下载中'),
+                (value: _DownloadPane.completed, label: '已完成'),
+              ],
+              value: _pane,
+              onChanged: (value) => setState(() => _pane = value),
             ),
           ],
         ),
@@ -748,9 +683,8 @@ class _DownloadTabState extends State<DownloadTab> {
       catalog: _versions ?? const [],
     );
 
-    final colorScheme = Theme.of(context).colorScheme;
-    final Color color;
-    final IconData icon;
+    final c = context.c;
+    final MimoTone dot;
     final String title;
     final String subtitle;
     final bool tappable;
@@ -762,38 +696,32 @@ class _DownloadTabState extends State<DownloadTab> {
 
     switch (report.verdict) {
       case UpgradeVerdict.notInstalled:
-        color = colorScheme.outline;
-        icon = Icons.desktop_access_disabled_outlined;
+        dot = MimoTone.muted;
         title = '本机未安装 Android Studio';
         subtitle = '下面列表可直接下载安装包';
         tappable = false;
       case UpgradeVerdict.waitingCatalog:
-        color = colorScheme.outline;
-        icon = Icons.desktop_windows_outlined;
+        dot = MimoTone.muted;
         title = installTag;
         subtitle = '正在获取官方归档，稍后自动对比是否需要升级';
         tappable = false;
       case UpgradeVerdict.unknown:
-        color = colorScheme.outline;
-        icon = Icons.help_outline;
+        dot = MimoTone.muted;
         title = installTag;
         subtitle = '已检测到安装，但版本号无法和归档对比';
         tappable = false;
       case UpgradeVerdict.updateAvailable:
-        color = Colors.orange.shade800;
-        icon = Icons.system_update_alt;
+        dot = MimoTone.warn;
         title = installTag;
         subtitle = '可升级到 ${report.latest?.version ?? ''}';
         tappable = report.latest != null;
       case UpgradeVerdict.upToDate:
-        color = Colors.green.shade700;
-        icon = Icons.check_circle_outline;
+        dot = MimoTone.ok;
         title = installTag;
         subtitle = '已是当前渠道最新，无需升级';
         tappable = false;
       case UpgradeVerdict.newerThanCatalog:
-        color = colorScheme.primary;
-        icon = Icons.info_outline;
+        dot = MimoTone.blue;
         title = installTag;
         subtitle = '比归档当前最新包还新';
         tappable = false;
@@ -801,60 +729,38 @@ class _DownloadTabState extends State<DownloadTab> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: tappable ? () => _showUpgradeTarget(report) : null,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: color.withValues(alpha: 0.35)),
-            ),
-            child: Row(
-              children: [
-                if (waiting)
-                  SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: color,
-                    ),
-                  )
-                else
-                  Icon(icon, size: 18, color: color),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: color.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (tappable)
-                  Icon(Icons.arrow_forward_ios, size: 12, color: color),
-              ],
-            ),
+      child: MimoPanel(
+        title: title,
+        dot: dot,
+        meta: tappable
+            ? null
+            : Text(
+          subtitle,
+          style: TextStyle(
+            fontFamily: MimoFont.latin,
+            fontFamilyFallback: MimoFont.fallback,
+            fontSize: 12,
+            height: 1.3,
+            color: c.ink2,
           ),
         ),
+        action: tappable
+            ? InkWell(
+              onTap: () => _showUpgradeTarget(report),
+              child: Icon(Icons.arrow_forward_ios, size: 12, color: c.ink2),
+            )
+            : null,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: tappable
+            ? Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: c.ink2,
+              ),
+            )
+            : null,
       ),
     );
   }
@@ -1047,103 +953,33 @@ class _LatencyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
     final bars = result?.signalBars ?? 0;
-    final Color color;
+    final MimoTone? tone;
     final String text;
+
     if (probing) {
-      color = colorScheme.outline;
+      tone = null;
       text = '检测中';
     } else if (result == null) {
-      color = colorScheme.outline;
+      tone = null;
       text = '未检测';
     } else if (!result!.ok) {
-      color = colorScheme.error;
+      tone = MimoTone.danger;
       text = '不可用';
     } else {
-      color = bars >= 3
-          ? Colors.green
+      tone = bars >= 3
+          ? MimoTone.ok
           : bars == 2
-          ? Colors.orange
-          : colorScheme.error;
+          ? MimoTone.warn
+          : MimoTone.danger;
       text = '${result!.latencyMs} ms';
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
-        color: color.withValues(alpha: 0.08),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (probing)
-            SizedBox(
-              width: 12,
-              height: 12,
-              child: CircularProgressIndicator(strokeWidth: 1.6, color: color),
-            )
-          else
-            ExcludeSemantics(
-              child: _SignalBars(bars: bars, color: color),
-            ),
-          const SizedBox(width: 6),
-          Text(
-            '$label $text',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 始终画出 4 格：点亮实心、未点亮空心，对照满格才能看出好坏。
-class _SignalBars extends StatelessWidget {
-  const _SignalBars({required this.bars, required this.color});
-
-  final int bars;
-  final Color color;
-
-  static const _total = 4;
-
-  @override
-  Widget build(BuildContext context) {
-    final lit = bars.clamp(0, _total);
-    return SizedBox(
-      width: 18,
-      height: 14,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (var i = 0; i < _total; i++)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: i == _total - 1 ? 0 : 1.5),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Container(
-                    width: double.infinity,
-                    height: 5.0 + i * 3.0,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(1),
-                      color: i < lit ? color : Colors.transparent,
-                      border: Border.all(
-                        color: i < lit ? color : color.withValues(alpha: 0.38),
-                        width: 1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return MimoChip(
+      label: '$label $text',
+      tone: tone,
+      icon: probing ? null : Icons.signal_cellular_4_bar,
     );
   }
 }
