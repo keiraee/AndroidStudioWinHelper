@@ -313,9 +313,7 @@ class _DownloadTabState extends State<DownloadTab> {
                   const SizedBox(height: 12),
                   Text(
                     path ?? '尚未配置',
-                    style: Theme.of(
-                      ctx,
-                    ).textTheme.bodySmall?.copyWith(fontFamily: 'Consolas'),
+                    style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                 ],
               ),
@@ -557,7 +555,7 @@ class _DownloadTabState extends State<DownloadTab> {
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: Theme.of(
                     context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.55),
+                  ).colorScheme.onSurface.withValues(alpha: 0.5),
                 ),
               ),
             ),
@@ -898,36 +896,37 @@ class _DownloadTabState extends State<DownloadTab> {
     if (build == 0) return const SizedBox.shrink();
 
     final isOld = !PlatformUtils.isWindows10Plus();
+    final c = context.c;
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      color: isOld
-          ? Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.3)
-          : Theme.of(context).colorScheme.surfaceContainerLowest,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Icon(
-              isOld ? Icons.warning_amber_outlined : Icons.info_outline,
-              size: 18,
-              color: isOld
-                  ? Theme.of(context).colorScheme.error
-                  : Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                isOld
-                    ? '$sysLabel Build $buildStr — 版本过低，新版 Android Studio (2024.3+) 需要 Win10 2004 (Build 19041) 及以上'
-                    : '$sysLabel Build $buildStr — 兼容所有版本',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: isOld ? Theme.of(context).colorScheme.error : null,
-                ),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isOld ? mimoTint(context, MimoTone.danger) : c.surface2,
+        borderRadius: BorderRadius.circular(MimoMetrics.radius),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isOld ? Icons.warning_amber_outlined : Icons.info_outline,
+            size: 18,
+            color: isOld ? c.live : c.ink,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isOld
+                  ? '$sysLabel Build $buildStr — 版本过低，新版 Android Studio (2024.3+) 需要 Win10 2004 (Build 19041) 及以上'
+                  : '$sysLabel Build $buildStr — 兼容所有版本',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.3,
+                color: isOld ? c.live : c.ink,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -989,7 +988,7 @@ class _ShelfHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8, top: 4),
       child: Row(
@@ -1000,15 +999,13 @@ class _ShelfHeader extends StatelessWidget {
             '$count',
             style: Theme.of(
               context,
-            ).textTheme.labelLarge?.copyWith(color: colorScheme.primary),
+            ).textTheme.labelLarge?.copyWith(color: c.accent),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               subtitle,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 12, height: 1.3, color: c.ink2),
             ),
           ),
         ],
@@ -1036,15 +1033,20 @@ class _ShelfTaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final c = context.c;
     final title = task.fileName.isNotEmpty ? task.fileName : task.versionKey;
     final isDone = task.state == DownloadState.completed;
     final sizeText = isDone
         ? FormatUtils.bytes(task.totalBytes)
         : '${FormatUtils.bytes(task.downloadedBytes)} / ${FormatUtils.bytes(task.totalBytes)}';
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(MimoMetrics.radius),
+        border: Border.all(color: c.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -1054,10 +1056,7 @@ class _ShelfTaskCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               sizeText,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontFamily: 'Consolas',
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 12, height: 1.3, color: c.ink2),
             ),
             if (!isDone) ...[
               const SizedBox(height: 8),
@@ -1133,13 +1132,16 @@ class _FeaturedVersionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final c = context.c;
     final title = version.codename.isEmpty ? version.version : version.codename;
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+      decoration: BoxDecoration(
+        color: mimoTint(context, MimoTone.blue),
+        borderRadius: BorderRadius.circular(MimoMetrics.radius),
+        border: Border.all(color: c.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1147,15 +1149,21 @@ class _FeaturedVersionCard extends StatelessWidget {
           children: [
             Text(
               '推荐安装',
-              style: textTheme.labelMedium?.copyWith(
-                color: colorScheme.primary,
+              style: TextStyle(
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
+                color: c.accent,
               ),
             ),
             const SizedBox(height: 8),
             Row(
               children: [
-                Flexible(child: Text(title, style: textTheme.titleMedium)),
+                Flexible(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -1163,16 +1171,13 @@ class _FeaturedVersionCard extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: colorScheme.outlineVariant),
+                    color: c.surface2,
+                    borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+                    border: Border.all(color: c.border),
                   ),
                   child: Text(
                     version.channelLabel,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontFamily: 'Consolas',
-                    ),
+                    style: TextStyle(fontSize: 11, height: 1.3, color: c.ink2),
                   ),
                 ),
               ],
@@ -1180,28 +1185,20 @@ class _FeaturedVersionCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               version.version,
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 12, height: 1.3, color: c.ink2),
             ),
             if (version.buildNumber.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(
                 version.buildNumber,
-                style: textTheme.bodySmall?.copyWith(
-                  fontFamily: 'Consolas',
-                  fontSize: 11,
-                  color: colorScheme.outline,
-                ),
+                style: TextStyle(fontSize: 11, height: 1.3, color: c.ink3),
               ),
             ],
             if (checking) ...[
               const SizedBox(height: 8),
               Text(
                 '正在验证下载链接…',
-                style: textTheme.labelSmall?.copyWith(
-                  color: colorScheme.primary,
-                ),
+                style: TextStyle(fontSize: 11, height: 1.3, color: c.accent),
               ),
             ],
             const SizedBox(height: 12),
@@ -1237,11 +1234,15 @@ class _VersionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final c = context.c;
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(MimoMetrics.radius),
+        border: Border.all(color: c.border),
+      ),
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         expandedAlignment: Alignment.centerLeft,
@@ -1259,7 +1260,7 @@ class _VersionCard extends StatelessWidget {
             'beta' => Colors.orange,
             'eap' => Colors.deepPurple,
             'archive' => Colors.blueGrey,
-            _ => colorScheme.primary,
+            _ => c.accent,
           },
         ),
         title: Row(
@@ -1267,23 +1268,20 @@ class _VersionCard extends StatelessWidget {
             Flexible(
               child: Text(
                 version.codename.isEmpty ? version.version : version.codename,
-                style: textTheme.titleSmall,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: colorScheme.outlineVariant),
+                color: c.surface2,
+                borderRadius: BorderRadius.circular(MimoMetrics.radiusSm),
+                border: Border.all(color: c.border),
               ),
               child: Text(
                 version.channelLabel,
-                style: textTheme.labelSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontFamily: 'Consolas',
-                ),
+                style: TextStyle(fontSize: 11, height: 1.3, color: c.ink2),
               ),
             ),
           ],
@@ -1294,18 +1292,12 @@ class _VersionCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               version.version,
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 12, height: 1.3, color: c.ink2),
             ),
             const SizedBox(height: 2),
             Text(
               version.buildNumber,
-              style: textTheme.bodySmall?.copyWith(
-                fontFamily: 'Consolas',
-                fontSize: 11,
-                color: colorScheme.outline,
-              ),
+              style: TextStyle(fontSize: 11, height: 1.3, color: c.ink3),
             ),
           ],
         ),
@@ -1319,18 +1311,19 @@ class _VersionCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (version.releaseNotes.isNotEmpty) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        color: colorScheme.surfaceContainerLow,
-                        child: Text(
-                          version.releaseNotes,
-                          maxLines: 8,
-                          overflow: TextOverflow.fade,
-                          style: textTheme.bodySmall?.copyWith(height: 1.5),
-                        ),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: c.surface2,
+                        borderRadius: BorderRadius.circular(MimoMetrics.radius),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Text(
+                        version.releaseNotes,
+                        maxLines: 8,
+                        overflow: TextOverflow.fade,
+                        style: TextStyle(fontSize: 12, height: 1.5),
                       ),
                     ),
                     const SizedBox(height: 12),
